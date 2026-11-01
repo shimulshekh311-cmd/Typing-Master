@@ -40,6 +40,30 @@ data class Lesson(
     val targetWpm: Int = 30
 )
 
+enum class GovtJobPost(
+    val titleBn: String,
+    val titleFullBn: String,
+    val banglaRequiredWpm: Int,
+    val englishRequiredWpm: Int
+) {
+    OFFICE_ASSISTANT(
+        titleBn = "কম্পিউটার মুদ্রাক্ষরিক",
+        titleFullBn = "অফিস সহকারী-কাম-কম্পিউটার মুদ্রাক্ষরিক",
+        banglaRequiredWpm = 20,
+        englishRequiredWpm = 20
+    ),
+    STENOGRAPHER(
+        titleBn = "সাঁটমুদ্রাক্ষরিক",
+        titleFullBn = "সাঁটমুদ্রাক্ষরিক-কাম-কম্পিউটার অপারেটর",
+        banglaRequiredWpm = 25,
+        englishRequiredWpm = 30
+    );
+
+    fun getRequiredWpm(language: TypingLanguage): Int {
+        return if (language == TypingLanguage.BANGLA) banglaRequiredWpm else englishRequiredWpm
+    }
+}
+
 @Entity(tableName = "typing_results")
 data class TypingResult(
     @PrimaryKey(autoGenerate = true)
@@ -59,7 +83,10 @@ data class TypingResult(
     val incorrectWords: Int = 0,
     val errorRatePercent: Float = 0f,
     val isPassedGovtRule: Boolean = false,
-    val failureReason: String = ""
+    val failureReason: String = "",
+    val jobPost: String = "কম্পিউটার মুদ্রাক্ষরিক",
+    val requiredWpm: Int = 20,
+    val requiredWordsQuota: Int = 0
 )
 
 data class MonthlyDayStat(

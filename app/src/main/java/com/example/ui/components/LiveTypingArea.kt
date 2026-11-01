@@ -114,7 +114,10 @@ fun LiveTypingDisplay(
     correctWordsCount: Int = 0,
     incorrectWordsCount: Int = 0,
     liveErrorRatePercent: Float = 0f,
-    isLiveFailingGovtRule: Boolean = false
+    isLiveFailingGovtRule: Boolean = false,
+    jobPostName: String = "কম্পিউটার মুদ্রাক্ষরিক",
+    requiredWpm: Int = 20,
+    requiredWordsQuota: Int = 0
 ) {
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -288,7 +291,7 @@ fun LiveTypingDisplay(
                 label = if (isPaperMode) "Typed Chars" else "সঠিক/ভুল শব্দ",
                 value = if (isPaperMode) "${userInput.length}" else "$correctWordsCount / $incorrectWordsCount",
                 icon = if (isPaperMode) Icons.Default.Article else Icons.Default.Spellcheck,
-                tint = if (isPaperMode) CyanAccent else (if (incorrectWordsCount > 0) RoseError else EmeraldSuccess),
+                tint = if (isPaperMode) CyanAccent else (if (isLiveFailingGovtRule) RoseError else (if (incorrectWordsCount > 0) AmberWarning else EmeraldSuccess)),
                 modifier = Modifier.weight(1.15f)
             )
         }
@@ -328,6 +331,7 @@ fun LiveTypingDisplay(
 
         // Realtime 5% Error Rule Alert Banner (২০২৪ গেজেট বিধি)
         AnimatedVisibility(visible = isLiveFailingGovtRule) {
+            val maxAllowedErrors = if (requiredWordsQuota > 0) requiredWordsQuota * 0.05f else 2f
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -348,7 +352,7 @@ fun LiveTypingDisplay(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "⚠️ ভুলের হার ৫%-এর বেশি (${String.format(Locale.US, "%.1f", liveErrorRatePercent)}%) — ২০২৪ গেজেট অনুযায়ী গতি অর্জিত হয়নি (ফেল)!",
+                        text = "⚠️ ভুলের সংখ্যা ৫% সীমা অতিক্রম করেছে (ভুল: ${incorrectWordsCount}টি, কোটা: ${requiredWordsQuota}টি শব্দের ৫% বা ${String.format(Locale.US, "%.1f", maxAllowedErrors)}টি) — ফেল!",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = RoseError
@@ -383,11 +387,7 @@ fun LiveTypingDisplay(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = if (language == TypingLanguage.BANGLA) {
-                            if (isBanglaBijoy) "⌨️ বিজয় লেআউট (J=ক, Shift+J=খ)" else "📱 অভ্র / সফটওয়্যার মোড"
-                        } else {
-                            "⌨️ এক্সটার্নাল ইংরেজি কিবোর্ড (QWERTY)"
-                        },
+                        text = "🎯 ${jobPostName} (${requiredWpm} WPM) • ${if (language == TypingLanguage.BANGLA) (if (isBanglaBijoy) "বিজয় কিবোর্ড" else "অভ্র মোড") else "English"}",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface

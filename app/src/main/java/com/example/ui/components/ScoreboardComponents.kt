@@ -125,7 +125,20 @@ fun TypingResultItemCard(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (result.errorRatePercent > 5.0f) {
+                        if (result.isPassedGovtRule) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = EmeraldSuccess.copy(alpha = 0.15f)
+                            ) {
+                                Text(
+                                    text = "পাস (উত্তীর্ণ)",
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = EmeraldSuccess
+                                )
+                            }
+                        } else {
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
                                 color = RoseError.copy(alpha = 0.15f)
@@ -138,17 +151,19 @@ fun TypingResultItemCard(
                                     color = RoseError
                                 )
                             }
-                        } else if (result.isPassedGovtRule) {
+                        }
+
+                        if (result.jobPost.isNotBlank()) {
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
-                                color = EmeraldSuccess.copy(alpha = 0.15f)
+                                color = CyanAccent.copy(alpha = 0.12f)
                             ) {
                                 Text(
-                                    text = "পাস (ভুল ≤ ৫%)",
+                                    text = result.jobPost,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = EmeraldSuccess
+                                    color = CyanAccent
                                 )
                             }
                         }

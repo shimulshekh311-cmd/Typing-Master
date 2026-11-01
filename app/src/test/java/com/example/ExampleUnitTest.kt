@@ -188,7 +188,7 @@ class ExampleUnitTest {
     val isPassedB = (errorRateB <= 5.0f) && (speedB >= 20)
     assertEquals(false, isPassedB) // Fails due to exceeding 5% error rate
 
-    // Case C: 20 words typed, 1 incorrect -> 5.0% error -> PASSES if speed >= 20
+    // Case C: 20 words typed, 1 incorrect -> 5.0% error
     val wordsTypedC = 20
     val incorrectC = 1
     val errorRateC = (incorrectC.toFloat() / wordsTypedC.toFloat()) * 100f
@@ -203,5 +203,41 @@ class ExampleUnitTest {
     assertEquals(10.0f, errorRateD, 0.01f)
     val isPassedD = (errorRateD <= 5.0f) && (wpm >= 20)
     assertEquals(false, isPassedD)
+  }
+
+  @Test
+  fun testGovtJobPostsAndQuotaEvaluation() {
+    val postOffice = com.example.data.model.GovtJobPost.OFFICE_ASSISTANT
+    val postSteno = com.example.data.model.GovtJobPost.STENOGRAPHER
+
+    // Office Assistant: Bangla 20, English 20
+    assertEquals(20, postOffice.getRequiredWpm(com.example.data.model.TypingLanguage.BANGLA))
+    assertEquals(20, postOffice.getRequiredWpm(com.example.data.model.TypingLanguage.ENGLISH))
+
+    // Stenographer: Bangla 25, English 30
+    assertEquals(25, postSteno.getRequiredWpm(com.example.data.model.TypingLanguage.BANGLA))
+    assertEquals(30, postSteno.getRequiredWpm(com.example.data.model.TypingLanguage.ENGLISH))
+
+    // Quota for 5-minute test of Office Assistant (20 WPM): 20 * 5 = 100 words
+    val quota100 = 100
+    val maxAllowedErrors = quota100 * 0.05f // 5 words
+    assertEquals(5.0f, maxAllowedErrors, 0.01f)
+
+    // 1 mistake out of 100 required words is 1.0% error, NOT 5%!
+    val mistake1Rate = (1.0f / quota100.toFloat()) * 100f
+    assertEquals(1.0f, mistake1Rate, 0.01f)
+
+    // Pass condition: Achieved WPM >= Required WPM AND Mistakes < 5% of Quota
+    // Case 1: 22 WPM, 4 mistakes -> PASS
+    val pass1 = (22 >= 20) && (4 < maxAllowedErrors)
+    assertEquals(true, pass1)
+
+    // Case 2: 22 WPM, 5 mistakes (>= 5%) -> FAIL
+    val pass2 = (22 >= 20) && (5 < maxAllowedErrors)
+    assertEquals(false, pass2)
+
+    // Case 3: 18 WPM, 1 mistake -> FAIL (WPM < 20)
+    val pass3 = (18 >= 20) && (1 < maxAllowedErrors)
+    assertEquals(false, pass3)
   }
 }

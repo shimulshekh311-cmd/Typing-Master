@@ -102,6 +102,9 @@ fun TypingSessionScreen(
     val inputLayoutMode by viewModel.inputLayoutMode.collectAsStateWithLifecycle()
     val isPaperMode by viewModel.isPaperMode.collectAsStateWithLifecycle()
     val targetScrollWpm by viewModel.targetScrollWpm.collectAsStateWithLifecycle()
+    val selectedGovtJobPost by viewModel.selectedGovtJobPost.collectAsStateWithLifecycle()
+    val govtRequiredWpm by viewModel.govtRequiredWpm.collectAsStateWithLifecycle()
+    val govtRequiredWordsQuota by viewModel.govtRequiredWordsQuota.collectAsStateWithLifecycle()
 
     val virtualKeyboardEnabled by viewModel.virtualKeyboardEnabled.collectAsStateWithLifecycle()
     val hapticEnabled by viewModel.hapticEnabled.collectAsStateWithLifecycle()
@@ -222,6 +225,9 @@ fun TypingSessionScreen(
                 incorrectWordsCount = incorrectWordsCount,
                 liveErrorRatePercent = liveErrorRatePercent,
                 isLiveFailingGovtRule = isLiveFailingGovtRule,
+                jobPostName = selectedGovtJobPost.titleBn,
+                requiredWpm = govtRequiredWpm,
+                requiredWordsQuota = govtRequiredWordsQuota,
                 focusRequester = focusRequester,
                 onValueChange = { viewModel.onUserInputChange(it) },
                 onPhysicalKey = { char -> viewModel.handlePhysicalKey(char) },
@@ -294,35 +300,38 @@ fun TypingSessionScreen(
     if (completedResult != null) {
         val res = completedResult!!
         val isPassedGovt = res.isPassedGovtRule
-        val isErrorTooHigh = res.errorRatePercent > 5.0f
-        val isSpeedTooLow = res.wpm < 20
+        val maxAllowedErrors = if (res.requiredWordsQuota > 0) res.requiredWordsQuota * 0.05f else 2f
+        val isErrorTooHigh = res.incorrectWords >= maxAllowedErrors
+        val isSpeedTooLow = res.wpm < res.requiredWpm
 
         if (isPassedGovt) {
             com.example.ui.components.ConfettiCelebration()
         }
 
         val statusColor = when {
+            isPassedGovt -> EmeraldSuccess
             isErrorTooHigh -> RoseError
-            isSpeedTooLow -> AmberWarning
-            else -> EmeraldSuccess
+            else -> AmberWarning
         }
 
         val statusTitle = when {
-            isErrorTooHigh -> "ফেল (অকৃতকার্য)"
-            isSpeedTooLow -> "অকৃতকার্য (গতি অপর্যাপ্ত)"
-            else -> "কৃতকার্য (PASSED)"
+            isPassedGovt -> "কৃতকার্য (PASSED)"
+            isErrorTooHigh -> "ফেল (৫% বা বেশি ভুল)"
+            else -> "অকৃতকার্য (গতি অপর্যাপ্ত)"
         }
 
         val statusIcon = when {
+            isPassedGovt -> Icons.Default.CheckCircle
             isErrorTooHigh -> Icons.Default.Cancel
-            isSpeedTooLow -> Icons.Default.Warning
-            else -> Icons.Default.CheckCircle
+            else -> Icons.Default.Warning
         }
 
         val statusDescription = when {
-            isErrorTooHigh -> "ভুলের হার ৫%-এর বেশি (${String.format(Locale.US, "%.1f", res.errorRatePercent)}%) — ২০২৪ সালের নিয়োগবিধির সংশোধিত গেজেট অনুযায়ী গতি অর্জিত হয়নি (ফেল)।"
-            isSpeedTooLow -> "ভুলের হার ৫% বা কম (${String.format(Locale.US, "%.1f", res.errorRatePercent)}%), কিন্তু পরীক্ষার জন্য প্রয়োজনীয় ন্যূনতম গতি (২০ WPM) অর্জিত হয়নি।"
-            else -> "অভিনন্দন! আপনি সরকারি নিয়োগ পরীক্ষার ৫% ভুলের নিয়ম এবং গতি সফলভাবে উত্তীর্ণ হয়েছেন।"
+            isPassedGovt -> "অভিনন্দন! আপনি ${res.jobPost} পদের জন্য প্রয়োজনীয় গতি (${res.requiredWpm} WPM) ও ৫% ভুলের নিয়ম সফলভাবে উত্তীর্ণ হয়েছেন (পাস)।"
+            isSpeedTooLow && isErrorTooHigh -> "গতি (${res.wpm}/${res.requiredWpm} WPM) অর্জিত হয়নি এবং ভুল শব্দ অনুমোদিত ৫% সীমার চেয়ে বেশি (${res.incorrectWords}টি ভুল) — ফেল।"
+            isSpeedTooLow -> "ভুল শব্দ ৫% সীমার মধ্যে রয়েছে (${res.incorrectWords}টি), কিন্তু ${res.jobPost} পদের জন্য প্রয়োজনীয় গতি (${res.requiredWpm} WPM) অর্জিত হয়নি — ফেল।"
+            isErrorTooHigh -> "প্রয়োজনীয় গতি অর্জিত হলেও ভুল শব্দ অনুমোদিত ৫% সীমার বেশি হয়েছে (ভুল: ${res.incorrectWords}টি, ৫% সর্বোচ্চ সীমা: ${String.format(Locale.US, "%.1f", maxAllowedErrors)}টি) — ফেল।"
+            else -> res.failureReason
         }
 
         AlertDialog(
@@ -369,7 +378,7 @@ fun TypingSessionScreen(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                text = if (isErrorTooHigh) "❌ ৫% ভুলের নিয়মে ফেল" else (if (isSpeedTooLow) "⚠️ গতি কাঙ্ক্ষিত সীমার নিচে" else "✅ সরকারি নিয়োগ পরীক্ষায় উত্তীর্ণ"),
+                                text = if (isPassedGovt) "✅ সরকারি নিয়োগ পরীক্ষায় উত্তীর্ণ" else (if (isErrorTooHigh) "❌ ৫% ভুলের নিয়মে ফেল" else "⚠️ গতি কাঙ্ক্ষিত সীমার নিচে"),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = statusColor
@@ -401,7 +410,13 @@ fun TypingSessionScreen(
                                 text = "${res.wpm} WPM",
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = if (res.wpm >= 20) CyanAccent else RoseError
+                                color = if (res.wpm >= res.requiredWpm) CyanAccent else RoseError
+                            )
+                            Text(
+                                text = "প্রয়োজনীয়: ${res.requiredWpm} WPM",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
 
@@ -416,6 +431,12 @@ fun TypingSessionScreen(
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = EmeraldSuccess
+                            )
+                            Text(
+                                text = if (res.incorrectWords < maxAllowedErrors) "ভুল সীমার মধ্যে" else "ভুল সীমা অতিক্রান্ত",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontSize = 11.sp,
+                                color = if (res.incorrectWords < maxAllowedErrors) EmeraldSuccess else RoseError
                             )
                         }
                     }
@@ -437,11 +458,84 @@ fun TypingSessionScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "সরকারি নিয়মে বিশ্লেষণ:",
+                                text = "সরকারি নিয়োগ পরীক্ষার বিশ্লেষণ:",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+
+                            // Post Name
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "পদের নাম:",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = res.jobPost,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = CyanAccent
+                                )
+                            }
+
+                            // Required WPM vs Achieved
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "প্রয়োজনীয় গতি:",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "${res.requiredWpm} WPM (আপনার অর্জিত: ${res.wpm} WPM)",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (res.wpm >= res.requiredWpm) EmeraldSuccess else RoseError
+                                )
+                            }
+
+                            // Required words quota
+                            if (res.requiredWordsQuota > 0) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "প্রয়োজনীয় শব্দ কোটা:",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = "${res.requiredWordsQuota} টি শব্দ",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "৫% সর্বোচ্চ ভুল সীমা:",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = "${String.format(Locale.US, "%.1f", maxAllowedErrors)} টি ভুল শব্দ",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
 
                             // Keystroke count: 5 keystrokes = 1 word
                             Row(
@@ -487,7 +581,7 @@ fun TypingSessionScreen(
                                         text = "${res.incorrectWords} ভুল",
                                         style = MaterialTheme.typography.bodySmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (res.incorrectWords > 0) RoseError else MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = if (res.incorrectWords >= maxAllowedErrors) RoseError else EmeraldSuccess
                                     )
                                 }
                             }
@@ -506,7 +600,7 @@ fun TypingSessionScreen(
                                     text = "${String.format(Locale.US, "%.1f", res.errorRatePercent)}% (অনুমোদিত সর্বোচ্চ ৫%)",
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (res.errorRatePercent > 5.0f) RoseError else EmeraldSuccess
+                                    color = if (res.incorrectWords >= maxAllowedErrors) RoseError else EmeraldSuccess
                                 )
                             }
 

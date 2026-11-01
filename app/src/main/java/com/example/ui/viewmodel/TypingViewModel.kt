@@ -257,7 +257,23 @@ class TypingViewModel(application: Application) : AndroidViewModel(application) 
     private val _incorrectWordsCount = MutableStateFlow(0)
     val incorrectWordsCount: StateFlow<Int> = _incorrectWordsCount.asStateFlow()
 
-    // Bangladesh Govt Typing Rule (2024 Gazette): 5% Error Threshold
+    // Bangladesh Govt Job Post & 5% Error Rule
+    val selectedGovtJobPost = MutableStateFlow(com.example.data.model.GovtJobPost.OFFICE_ASSISTANT)
+
+    fun setGovtJobPost(post: com.example.data.model.GovtJobPost) {
+        selectedGovtJobPost.value = post
+        _govtRequiredWpm.value = post.getRequiredWpm(_selectedLanguage.value)
+    }
+
+    private val _govtRequiredWordsQuota = MutableStateFlow(40)
+    val govtRequiredWordsQuota: StateFlow<Int> = _govtRequiredWordsQuota.asStateFlow()
+
+    private val _govtRequiredWpm = MutableStateFlow(20)
+    val govtRequiredWpm: StateFlow<Int> = _govtRequiredWpm.asStateFlow()
+
+    private val _govtMaxAllowedErrors = MutableStateFlow(2f)
+    val govtMaxAllowedErrors: StateFlow<Float> = _govtMaxAllowedErrors.asStateFlow()
+
     private val _liveErrorRatePercent = MutableStateFlow(0f)
     val liveErrorRatePercent: StateFlow<Float> = _liveErrorRatePercent.asStateFlow()
 
@@ -348,6 +364,7 @@ class TypingViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setSelectedLanguage(lang: TypingLanguage) {
         _selectedLanguage.value = lang
+        _govtRequiredWpm.value = selectedGovtJobPost.value.getRequiredWpm(lang)
     }
 
     fun setSelectedMode(mode: TypingMode) {
@@ -430,6 +447,14 @@ class TypingViewModel(application: Application) : AndroidViewModel(application) 
         _isLiveFailingGovtRule.value = false
         _lastCompletedResult.value = null
         sessionStartTimeMs = 0L
+
+        val post = selectedGovtJobPost.value
+        val reqWpm = post.getRequiredWpm(_selectedLanguage.value)
+        _govtRequiredWpm.value = reqWpm
+        val durMin = if (timeLimitSecs != null) (timeLimitSecs / 60.0f) else 1.0f
+        val reqWordsQuota = (reqWpm * durMin).toInt().coerceAtLeast(1)
+        _govtRequiredWordsQuota.value = reqWordsQuota
+        _govtMaxAllowedErrors.value = reqWordsQuota * 0.05f
 
         // Timer will start on candidate's first keypress
     }
@@ -672,15 +697,14 @@ class TypingViewModel(application: Application) : AndroidViewModel(application) 
         _correctWordsCount.value = correctWords
         _incorrectWordsCount.value = incorrectWords
 
-        // Bangladesh Govt 5% Error Rule calculation
-        val totalWordsTyped = correctWords + incorrectWords
-        val errorRate = if (totalWordsTyped > 0) {
-            ((incorrectWords.toFloat() / totalWordsTyped.toFloat()) * 100f).coerceIn(0f, 100f)
-        } else {
-            0f
-        }
+        // Bangladesh Govt 5% Error Rule calculation based on the post's required words quota:
+        // "ঐ পদের প্রয়োজনীয় WPM অনুযায়ী কতগুলো শব্দ লেখার কথা ততগুলো শব্দের ৫ % ভুল হয়ছে কিনা।"
+        val quota = _govtRequiredWordsQuota.value.coerceAtLeast(1)
+        val maxAllowedErrors = quota * 0.05f
+        val errorRate = ((incorrectWords.toFloat() / quota.toFloat()) * 100f).coerceIn(0f, 100f)
         _liveErrorRatePercent.value = errorRate
-        _isLiveFailingGovtRule.value = (errorRate > 5.0f && totalWordsTyped >= 3)
+        // Failing if incorrect words equal or exceed 5% of the quota
+        _isLiveFailingGovtRule.value = (incorrectWords >= maxAllowedErrors && incorrectWords > 0)
 
         // 2. Character mistakes analysis (strictly for typed portion)
         var mistakes = 0
@@ -733,22 +757,27 @@ class TypingViewModel(application: Application) : AndroidViewModel(application) 
         val correctWords = _correctWordsCount.value
         val incorrectWords = _incorrectWordsCount.value
 
-        // Official Bangladesh Govt Typing Test Rules (২০২৪ সালের বিভাগীয় কমিশনার অফিসের নিয়োগবিধির সংশোধিত গেজেট):
-        // 1. ৫টি কী-স্ট্রোক = ১টি শব্দ (Word = Keystrokes / 5)
-        // 2. মিনিটে ২০ WPM অর্জনের জন্য প্রয়োজনীয় কী-স্ট্রোক: ২০ × ৫ = ১০০টি
-        // 3. ৫% ভুলের নিয়ম: ৫%-এর বেশি ভুল শব্দ হলে প্রয়োজনীয় গতি অর্জিত হয়নি বলে গণ্য হবে (ফেল / FAILED)
-        // 4. ভুল শব্দ ৫% বা তার কম এবং ন্যূনতম গতি (২০ WPM) অর্জিত হলে কৃতকার্য (PASSED)
-        val totalWords = correctWords + incorrectWords
-        val errorRate = if (totalWords > 0) {
-            ((incorrectWords.toFloat() / totalWords.toFloat()) * 100f).coerceIn(0f, 100f)
-        } else {
-            0f
-        }
-        val requiredTargetWpm = 20
-        val isPassed = (errorRate <= 5.0f) && (wpm >= requiredTargetWpm)
+        // Official Bangladesh Govt Typing Test Rules (পদভিত্তিক ও ২০২৪ গেজেট বিধি):
+        // ১. কোন পদ সিলেক্ট করা হয়েছে প্রথমে দেখবা ঐ WPM পার হয়েছে কিনা।
+        // ২. তারপর দেখবা ঐ পদের প্রয়োজনীয় WPM অনুযায়ী কতগুলো শব্দ লেখার কথা ততগুলো শব্দের ৫% ভুল হয়েছে কিনা।
+        // ৩. ৫% বা তার বেশি ভুল হলে ফেল। আর যদি সিলেক্ট করা WPM অর্জিত হয় বা পার হয় এবং ভুল শব্দ ৫% এর কম হয় তাহলে পাস।
+        val post = selectedGovtJobPost.value
+        val requiredTargetWpm = post.getRequiredWpm(_selectedLanguage.value)
+        val quota = _govtRequiredWordsQuota.value.coerceAtLeast(1)
+        val maxAllowedErrors = quota * 0.05f
+        val errorRate = ((incorrectWords.toFloat() / quota.toFloat()) * 100f).coerceIn(0f, 100f)
+
+        val isSpeedPassed = (wpm >= requiredTargetWpm)
+        val isErrorPassed = (incorrectWords < maxAllowedErrors) // ৫% এর কম ভুল হলে পাস
+        val isPassed = isSpeedPassed && isErrorPassed
+
         val failureReason = when {
-            errorRate > 5.0f -> "ভুলের হার ৫%-এর বেশি (${String.format(Locale.US, "%.1f", errorRate)}%) — ২০২৪ গেজেট অনুযায়ী গতি অর্জিত হয়নি (ফেল)"
-            wpm < requiredTargetWpm -> "গতি ন্যূনতম ২০ WPM-এর কম (${wpm} WPM)"
+            !isSpeedPassed && !isErrorPassed ->
+                "গতি অর্জিত হয়নি (${wpm}/${requiredTargetWpm} WPM) এবং অনুমোদিত ৫% ভুলের বেশি (${incorrectWords}টি ভুল, সর্বোচ্চ অনুমোদিত ${String.format(Locale.US, "%.1f", maxAllowedErrors)}টি) — ফেল"
+            !isSpeedPassed ->
+                "প্রয়োজনীয় গতি অর্জন হয়নি (আপনার গতি ${wpm} WPM, ${post.titleBn} পদের জন্য ন্যূনতম ${requiredTargetWpm} WPM প্রয়োজন) — ফেল"
+            !isErrorPassed ->
+                "অনুমোদিত ৫% ভুলের সীমা অতিক্রম করেছে (ভুল: ${incorrectWords}টি, ${quota}টি শব্দের ৫% সর্বোচ্চ অনুমোদিত সীমা ${String.format(Locale.US, "%.1f", maxAllowedErrors)}টি) — ফেল"
             else -> ""
         }
 
@@ -768,7 +797,10 @@ class TypingViewModel(application: Application) : AndroidViewModel(application) 
             incorrectWords = incorrectWords,
             errorRatePercent = errorRate,
             isPassedGovtRule = isPassed,
-            failureReason = failureReason
+            failureReason = failureReason,
+            jobPost = post.titleBn,
+            requiredWpm = requiredTargetWpm,
+            requiredWordsQuota = quota
         )
 
         _lastCompletedResult.value = result

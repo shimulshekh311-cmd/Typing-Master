@@ -175,6 +175,134 @@ fun SpeedTestScreen(
             AdBannerView(viewModel = viewModel)
         }
 
+        // 0. Job Post Selection (পদের নাম নির্বাচন)
+        item {
+            var isJobDropdownExpanded by remember { mutableStateOf(false) }
+            val currentJobPost by viewModel.selectedGovtJobPost.collectAsStateWithLifecycle()
+
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("job_post_selector_card"),
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, CyanAccent.copy(alpha = 0.4f))
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // বামপাশে লেখা থাকবে পদের নাম :
+                        Text(
+                            text = "পদের নাম :",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+
+                        // ডানপাশে ড্রপডাউন থেকে কম্পিউটার মুদ্রাক্ষরিক বা সাঁটমুদ্রাক্ষরিক সিলেক্ট করা যাবে
+                        Box {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = CyanAccent.copy(alpha = 0.15f),
+                                border = BorderStroke(1.dp, CyanAccent.copy(alpha = 0.7f)),
+                                modifier = Modifier
+                                    .clickable { isJobDropdownExpanded = true }
+                                    .testTag("job_post_dropdown_trigger")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = currentJobPost.titleBn,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = CyanAccent
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Icon(
+                                        imageVector = if (isJobDropdownExpanded) Icons.Default.ArrowDropUp else Icons.Default.ArrowDropDown,
+                                        contentDescription = "Dropdown",
+                                        tint = CyanAccent,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+
+                            DropdownMenu(
+                                expanded = isJobDropdownExpanded,
+                                onDismissRequest = { isJobDropdownExpanded = false }
+                            ) {
+                                com.example.data.model.GovtJobPost.values().forEach { post ->
+                                    val isSelected = currentJobPost == post
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text(
+                                                    text = post.titleBn,
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                    color = if (isSelected) CyanAccent else MaterialTheme.colorScheme.onSurface
+                                                )
+                                                Text(
+                                                    text = "বাংলা: ${post.banglaRequiredWpm} WPM | ইংরেজি: ${post.englishRequiredWpm} WPM",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    fontSize = 11.sp,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        },
+                                        onClick = {
+                                            viewModel.setGovtJobPost(post)
+                                            isJobDropdownExpanded = false
+                                        },
+                                        leadingIcon = if (isSelected) {
+                                            {
+                                                Icon(
+                                                    imageVector = Icons.Default.Check,
+                                                    contentDescription = null,
+                                                    tint = CyanAccent,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        } else null
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Post requirements banner
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "🎯 সরকারি লক্ষ্যমাত্রা (${currentJobPost.titleBn}): বাংলা ${currentJobPost.banglaRequiredWpm} WPM • ইংরেজি ${currentJobPost.englishRequiredWpm} WPM (অনুমোদিত ভুল < ৫%)",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (selectedLanguage == TypingLanguage.BANGLA) VioletSecondary else CyanAccent
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         // 1. Language Select
         item {
             Text(
