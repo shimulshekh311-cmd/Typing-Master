@@ -27,7 +27,11 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.ElectricBolt
+import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Spellcheck
+import androidx.compose.material.icons.filled.Warning
+import com.example.ui.theme.RoseError
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -91,6 +95,7 @@ fun SpeedTestScreen(
     var selectedLanguage by remember { mutableStateOf(TypingLanguage.BANGLA) }
     val currentScrollWpm by viewModel.targetScrollWpm.collectAsStateWithLifecycle()
     var selectedScrollWpm by remember { mutableIntStateOf(if (currentScrollWpm in 0..40) currentScrollWpm else 0) }
+    val currentJobPost by viewModel.selectedGovtJobPost.collectAsStateWithLifecycle()
 
     // Pre-test source mode selection: Paragraph, Paper copy, or Custom text
     var selectedSourceMode by remember { mutableStateOf(SpeedTestSourceMode.PARAGRAPH) }
@@ -178,7 +183,6 @@ fun SpeedTestScreen(
         // 0. Job Post Selection (পদের নাম নির্বাচন)
         item {
             var isJobDropdownExpanded by remember { mutableStateOf(false) }
-            val currentJobPost by viewModel.selectedGovtJobPost.collectAsStateWithLifecycle()
 
             Card(
                 modifier = Modifier
@@ -275,28 +279,6 @@ fun SpeedTestScreen(
                                     )
                                 }
                             }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // Post requirements banner
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "🎯 সরকারি লক্ষ্যমাত্রা (${currentJobPost.titleBn}): বাংলা ${currentJobPost.banglaRequiredWpm} WPM • ইংরেজি ${currentJobPost.englishRequiredWpm} WPM (অনুমোদিত ভুল < ৫%)",
-                                style = MaterialTheme.typography.bodySmall,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (selectedLanguage == TypingLanguage.BANGLA) VioletSecondary else CyanAccent
-                            )
                         }
                     }
                 }
@@ -735,6 +717,182 @@ fun SpeedTestScreen(
                                     .height(120.dp)
                                     .testTag("custom_test_content_input"),
                                 maxLines = 6
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 5. Pre-Exam Target & 5% Fail Threshold Summary Card (সরকারি নিয়োগবিধি গেজেট ২০২৪)
+        item {
+            val reqWpm = currentJobPost.getRequiredWpm(selectedLanguage)
+            val durationMinutes = selectedDuration / 60
+            val durationSecsRem = selectedDuration % 60
+            val durationText = if (durationSecsRem > 0) "${durationMinutes} মিনিট ${durationSecsRem} সেকেন্ড" else "${durationMinutes} মিনিট"
+            val requiredWords = kotlin.math.round(reqWpm * (selectedDuration / 60f)).toInt()
+            // ২০২৪ সালের নিয়োগবিধির গেজেট অনুযায়ী ৫% বা তার বেশি ভুল হলে ফেল
+            val failThresholdWords = kotlin.math.ceil(requiredWords * 0.05).toInt()
+            val maxAllowedErrors = (failThresholdWords - 1).coerceAtLeast(0)
+
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("pre_exam_target_summary_card"),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                ),
+                border = BorderStroke(1.dp, CyanAccent.copy(alpha = 0.5f))
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp)
+                ) {
+                    // Header
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = CyanAccent.copy(alpha = 0.2f),
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Assignment,
+                                    contentDescription = null,
+                                    tint = CyanAccent,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "পরীক্ষার পূর্বশর্ত ও লক্ষ্যমাত্রা (${currentJobPost.titleBn})",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Two distinct highlight columns/cards:
+                    // 1) কতগুলো শব্দ লিখতে হবে
+                    // 2) কতগুলো ভুল হলে ফেল হবে
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        // Card 1: শব্দ সংখ্যা
+                        Surface(
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                            color = CyanAccent.copy(alpha = 0.12f),
+                            border = BorderStroke(1.dp, CyanAccent.copy(alpha = 0.35f))
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                horizontalAlignment = Alignment.Start
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Default.Spellcheck,
+                                        contentDescription = null,
+                                        tint = CyanAccent,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "লেখতে হবে",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "$requiredWords টি শব্দ",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = CyanAccent
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "${reqWpm} WPM গতিতে ($durationText)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontSize = 10.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        // Card 2: ভুল হলে ফেল
+                        Surface(
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                            color = RoseError.copy(alpha = 0.12f),
+                            border = BorderStroke(1.dp, RoseError.copy(alpha = 0.45f))
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                horizontalAlignment = Alignment.Start
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Default.Warning,
+                                        contentDescription = null,
+                                        tint = RoseError,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "ভুল হলে ফেল",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = RoseError,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "$failThresholdWords টি শব্দ",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = RoseError
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "বা তার বেশি ভুল হলে ফেল",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontSize = 10.sp,
+                                    color = RoseError.copy(alpha = 0.9f)
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // 5% error rule note (২০২৪ গেজেট)
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "⚖️ ২০২৪ গেজেট ৫% ভুলের বিধি: পাস করতে গতি ন্যূনতম ${reqWpm} WPM এবং ভুল শব্দ ৫% এর কম (সর্বোচ্চ ${maxAllowedErrors}টি) হতে হবে।",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Normal,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
