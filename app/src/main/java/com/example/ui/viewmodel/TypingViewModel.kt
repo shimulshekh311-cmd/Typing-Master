@@ -459,20 +459,61 @@ class TypingViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun onUserInputChange(newText: String) {
+    fun onUserInputChange(incoming: String) {
         if (!_isSessionActive.value || _isSessionFinished.value) return
         ensureTimerStarted()
+
+        val current = _userInput.value
+        val isBijoyBangla = _selectedLanguage.value == TypingLanguage.BANGLA &&
+                inputLayoutMode.value == com.example.data.model.InputLayoutMode.BIJOY
+
+        val resolvedText = if (isBijoyBangla) {
+            when {
+                // If user deleted characters (backspace on software keyboard)
+                incoming.length < current.length -> {
+                    val dropCount = current.length - incoming.length
+                    var temp = current
+                    repeat(dropCount) {
+                        if (temp.isNotEmpty()) {
+                            temp = temp.dropLast(1)
+                            com.example.data.bijoy.BijoyLayoutEngine.onBackspace()
+                        }
+                    }
+                    temp
+                }
+                // If user added characters (via software keyboard or IME)
+                incoming.length > current.length -> {
+                    val added = incoming.substring(current.length)
+                    var temp = current
+                    for (ch in added) {
+                        temp = if (ch in '\u0980'..'\u09FF') {
+                            // Direct Bengali character (e.g. from Gboard Bangla or Voice IME)
+                            temp + ch
+                        } else if (ch == '\n') {
+                            temp + "\n"
+                        } else {
+                            // ASCII key (e.g. 'j' -> 'ক', 'k' -> 'ত', 'f' -> 'া', etc.)
+                            com.example.data.bijoy.BijoyLayoutEngine.processKeystroke(temp, ch)
+                        }
+                    }
+                    temp
+                }
+                else -> incoming
+            }
+        } else {
+            incoming
+        }
 
         val target = _targetText.value
         // If in Paper Mode, do not cap by target.length - allow full continuous transcription from physical paper
         val sanitized = if (isPaperMode.value || target.isEmpty()) {
-            newText
+            resolvedText
         } else {
-            if (newText.length > target.length) newText.take(target.length) else newText
+            if (resolvedText.length > target.length) resolvedText.take(target.length) else resolvedText
         }
 
         // Play subtle haptic feedback on keypress
-        if (hapticEnabled.value && sanitized.length > _userInput.value.length) {
+        if (hapticEnabled.value && sanitized.length > current.length) {
             triggerKeyHaptic()
         }
 
@@ -502,7 +543,20 @@ class TypingViewModel(application: Application) : AndroidViewModel(application) 
 
         if (_selectedLanguage.value == TypingLanguage.BANGLA && inputLayoutMode.value == com.example.data.model.InputLayoutMode.BIJOY) {
             val newText = com.example.data.bijoy.BijoyLayoutEngine.processKeystroke(_userInput.value, keyChar)
-            onUserInputChange(newText)
+            val target = _targetText.value
+            val sanitized = if (isPaperMode.value || target.isEmpty()) {
+                newText
+            } else {
+                if (newText.length > target.length) newText.take(target.length) else newText
+            }
+            if (hapticEnabled.value && sanitized.length > _userInput.value.length) {
+                triggerKeyHaptic()
+            }
+            _userInput.value = sanitized
+            updateLiveMetrics()
+            if (!isPaperMode.value && target.isNotEmpty() && sanitized.length >= target.length) {
+                finishSession()
+            }
         } else {
             onUserInputChange(_userInput.value + keyChar)
         }

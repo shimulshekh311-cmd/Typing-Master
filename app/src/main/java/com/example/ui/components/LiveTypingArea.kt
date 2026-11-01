@@ -124,14 +124,26 @@ fun LiveTypingDisplay(
     val typedScrollState = rememberScrollState()
     val isBanglaBijoy = language == TypingLanguage.BANGLA && inputLayoutMode == InputLayoutMode.BIJOY
 
-    // Soft keyboard state
+    // Soft keyboard state (hidden by default for clean external keyboard typing practice)
     var isSoftKeyboardVisible by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isSoftKeyboardVisible) {
+        if (!isSoftKeyboardVisible) {
+            keyboardController?.hide()
+        } else {
+            try {
+                focusRequester.requestFocus()
+            } catch (_: Exception) {}
+            keyboardController?.show()
+        }
+    }
 
     LaunchedEffect(Unit) {
         kotlinx.coroutines.delay(200)
         try {
             focusRequester.requestFocus()
         } catch (_: Exception) {}
+        keyboardController?.hide()
     }
 
     // Target Words and Current Word Index
@@ -404,24 +416,31 @@ fun LiveTypingDisplay(
 
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
+                        color = if (isSoftKeyboardVisible) CyanAccent.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                        border = BorderStroke(1.dp, if (isSoftKeyboardVisible) CyanAccent else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
                         modifier = Modifier.clickable {
                             isSoftKeyboardVisible = !isSoftKeyboardVisible
-                            if (isSoftKeyboardVisible) {
-                                try { focusRequester.requestFocus() } catch (_: Exception) {}
-                                keyboardController?.show()
-                            } else {
-                                keyboardController?.hide()
-                            }
                         }
                     ) {
-                        Text(
-                            text = if (isSoftKeyboardVisible) "⌨️ কিবোর্ড লুকান" else "⌨️ সফট কিবোর্ড",
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontSize = 11.sp,
-                            color = CyanAccent
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isSoftKeyboardVisible) Icons.Default.KeyboardHide else Icons.Default.Keyboard,
+                                contentDescription = null,
+                                tint = if (isSoftKeyboardVisible) CyanAccent else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = if (isSoftKeyboardVisible) "কিবোর্ড লুকান" else "মোবাইল কিবোর্ড",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isSoftKeyboardVisible) CyanAccent else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
                 }
             }
@@ -617,7 +636,11 @@ fun LiveTypingDisplay(
                         try {
                             focusRequester.requestFocus()
                         } catch (_: Exception) {}
-                        keyboardController?.show()
+                        if (isSoftKeyboardVisible) {
+                            keyboardController?.show()
+                        } else {
+                            keyboardController?.hide()
+                        }
                     }
                     .testTag("typing_paper_fullscreen_box"),
                 shape = RoundedCornerShape(16.dp),
@@ -654,7 +677,7 @@ fun LiveTypingDisplay(
                         }
 
                         Text(
-                            text = "অটো-স্ক্রোল চালু • Enter এ নতুন লাইন",
+                            text = if (isSoftKeyboardVisible) "📱 মোবাইল কিবোর্ড সক্রিয়" else "⌨️ এক্সটার্নাল কিবোর্ড মোড",
                             style = MaterialTheme.typography.labelSmall,
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -668,41 +691,75 @@ fun LiveTypingDisplay(
                             .fillMaxWidth()
                             .verticalScroll(typedScrollState)
                     ) {
-                        BasicTextField(
-                            value = userInput,
-                            onValueChange = onValueChange,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .focusRequester(focusRequester)
-                                .then(onKeyModifier),
-                            textStyle = TextStyle(
-                                fontSize = if (isLandscape) 20.sp else 22.sp,
-                                lineHeight = if (isLandscape) 32.sp else 36.sp,
-                                fontFamily = sharedFontFamily,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            ),
-                            cursorBrush = SolidColor(CyanAccent),
-                            keyboardOptions = KeyboardOptions(
-                                capitalization = KeyboardCapitalization.None,
-                                autoCorrectEnabled = false,
-                                keyboardType = KeyboardType.Text,
-                                imeAction = ImeAction.Default
-                            ),
-                            decorationBox = { innerTextField ->
-                                Box(modifier = Modifier.fillMaxWidth()) {
-                                    if (userInput.isEmpty()) {
-                                        Text(
-                                            text = "📄 বাইরে রাখা প্রশ্ন বা কাগজ দেখে এখানে সরাসরি টাইপ করুন...\n(সম্পূর্ণ স্ক্রিন লেখার বক্স, কিবোর্ড থেকে টাইপ করুন, Enter চাপলে নতুন লাইনে যাবে)",
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                            lineHeight = 30.sp
-                                        )
+                        if (isSoftKeyboardVisible) {
+                            BasicTextField(
+                                value = userInput,
+                                onValueChange = onValueChange,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .focusRequester(focusRequester)
+                                    .then(onKeyModifier),
+                                textStyle = TextStyle(
+                                    fontSize = if (isLandscape) 20.sp else 22.sp,
+                                    lineHeight = if (isLandscape) 32.sp else 36.sp,
+                                    fontFamily = sharedFontFamily,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                ),
+                                cursorBrush = SolidColor(CyanAccent),
+                                keyboardOptions = KeyboardOptions(
+                                    capitalization = KeyboardCapitalization.None,
+                                    autoCorrectEnabled = false,
+                                    keyboardType = KeyboardType.Text,
+                                    imeAction = ImeAction.Default
+                                ),
+                                decorationBox = { innerTextField ->
+                                    Box(modifier = Modifier.fillMaxWidth()) {
+                                        if (userInput.isEmpty()) {
+                                            Text(
+                                                text = "📄 বাইরে রাখা প্রশ্ন বা কাগজ দেখে এখানে সরাসরি টাইপ করুন...\n(সম্পূর্ণ স্ক্রিন লেখার বক্স, কিবোর্ড থেকে টাইপ করুন, Enter চাপলে নতুন লাইনে যাবে)",
+                                                style = MaterialTheme.typography.bodyLarge,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                                lineHeight = 30.sp
+                                            )
+                                        }
+                                        innerTextField()
                                     }
-                                    innerTextField()
+                                }
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .focusRequester(focusRequester)
+                                    .focusable()
+                                    .then(onKeyModifier)
+                                    .clickable {
+                                        try { focusRequester.requestFocus() } catch (_: Exception) {}
+                                        keyboardController?.hide()
+                                    }
+                            ) {
+                                if (userInput.isEmpty()) {
+                                    Text(
+                                        text = "📄 বাইরে রাখা প্রশ্ন বা কাগজ দেখে এক্সটার্নাল কিবোর্ড দিয়ে লিখুন...\n(কিবোর্ড থেকে সরাসরি টাইপ করুন, Enter চাপলে নতুন লাইনে যাবে)",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                        lineHeight = 30.sp
+                                    )
+                                } else {
+                                    Text(
+                                        text = typedAnnotatedString,
+                                        style = TextStyle(
+                                            fontSize = if (isLandscape) 20.sp else 22.sp,
+                                            lineHeight = if (isLandscape) 32.sp else 36.sp,
+                                            fontFamily = sharedFontFamily,
+                                            fontWeight = FontWeight.Medium,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    )
                                 }
                             }
-                        )
+                        }
                     }
                 }
             }
@@ -795,7 +852,11 @@ fun LiveTypingDisplay(
                             try {
                                 focusRequester.requestFocus()
                             } catch (_: Exception) {}
-                            keyboardController?.show()
+                            if (isSoftKeyboardVisible) {
+                                keyboardController?.show()
+                            } else {
+                                keyboardController?.hide()
+                            }
                         }
                         .testTag("typing_active_box"),
                     shape = RoundedCornerShape(14.dp),
@@ -824,7 +885,7 @@ fun LiveTypingDisplay(
                                 color = if (isBanglaBijoy) IndigoPrimary else CyanAccent
                             )
                             Text(
-                                text = "অটো-স্ক্রোল সক্রিয়",
+                                text = if (isSoftKeyboardVisible) "📱 সফট কিবোর্ড" else "⌨️ এক্সটার্নাল কিবোর্ড",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontSize = 10.sp,
                                 color = EmeraldSuccess
@@ -837,44 +898,79 @@ fun LiveTypingDisplay(
                                 .fillMaxWidth()
                                 .verticalScroll(typedScrollState)
                         ) {
-                            BasicTextField(
-                                value = userInput,
-                                onValueChange = onValueChange,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .focusRequester(focusRequester)
-                                    .then(onKeyModifier),
-                                textStyle = TextStyle(
-                                    fontSize = sharedFontSize,
-                                    lineHeight = sharedLineHeight,
-                                    letterSpacing = sharedLetterSpacing,
-                                    fontFamily = sharedFontFamily,
-                                    fontWeight = sharedFontWeight,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                ),
-                                cursorBrush = SolidColor(if (isBanglaBijoy) IndigoPrimary else CyanAccent),
-                                keyboardOptions = KeyboardOptions(
-                                    capitalization = KeyboardCapitalization.None,
-                                    autoCorrectEnabled = false,
-                                    keyboardType = KeyboardType.Text,
-                                    imeAction = ImeAction.Default
-                                ),
-                                decorationBox = { innerTextField ->
-                                    Box(modifier = Modifier.fillMaxWidth()) {
-                                        if (userInput.isEmpty()) {
-                                            Text(
-                                                text = if (isBanglaBijoy) "এক্সটার্নাল কিবোর্ড দিয়ে লিখুন (J=ক, Shift+J=খ)..." else "টাইপিং শুরু করুন...",
-                                                fontSize = sharedFontSize,
-                                                lineHeight = sharedLineHeight,
-                                                letterSpacing = sharedLetterSpacing,
-                                                fontFamily = sharedFontFamily,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                                            )
+                            if (isSoftKeyboardVisible) {
+                                BasicTextField(
+                                    value = userInput,
+                                    onValueChange = onValueChange,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .focusRequester(focusRequester)
+                                        .then(onKeyModifier),
+                                    textStyle = TextStyle(
+                                        fontSize = sharedFontSize,
+                                        lineHeight = sharedLineHeight,
+                                        letterSpacing = sharedLetterSpacing,
+                                        fontFamily = sharedFontFamily,
+                                        fontWeight = sharedFontWeight,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    ),
+                                    cursorBrush = SolidColor(if (isBanglaBijoy) IndigoPrimary else CyanAccent),
+                                    keyboardOptions = KeyboardOptions(
+                                        capitalization = KeyboardCapitalization.None,
+                                        autoCorrectEnabled = false,
+                                        keyboardType = KeyboardType.Text,
+                                        imeAction = ImeAction.Default
+                                    ),
+                                    decorationBox = { innerTextField ->
+                                        Box(modifier = Modifier.fillMaxWidth()) {
+                                            if (userInput.isEmpty()) {
+                                                Text(
+                                                    text = if (isBanglaBijoy) "কিবোর্ড দিয়ে লিখুন (J=ক, Shift+J=খ)..." else "টাইপিং শুরু করুন...",
+                                                    fontSize = sharedFontSize,
+                                                    lineHeight = sharedLineHeight,
+                                                    letterSpacing = sharedLetterSpacing,
+                                                    fontFamily = sharedFontFamily,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                                )
+                                            }
+                                            innerTextField()
                                         }
-                                        innerTextField()
+                                    }
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .focusRequester(focusRequester)
+                                        .focusable()
+                                        .then(onKeyModifier)
+                                        .clickable {
+                                            try { focusRequester.requestFocus() } catch (_: Exception) {}
+                                            keyboardController?.hide()
+                                        }
+                                ) {
+                                    if (userInput.isEmpty()) {
+                                        Text(
+                                            text = if (isBanglaBijoy) "এক্সটার্নাল কিবোর্ড দিয়ে লিখুন (J=ক, Shift+J=খ)..." else "টাইপিং শুরু করুন...",
+                                            fontSize = sharedFontSize,
+                                            lineHeight = sharedLineHeight,
+                                            letterSpacing = sharedLetterSpacing,
+                                            fontFamily = sharedFontFamily,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                        )
+                                    } else {
+                                        Text(
+                                            text = typedAnnotatedString,
+                                            fontSize = sharedFontSize,
+                                            lineHeight = sharedLineHeight,
+                                            letterSpacing = sharedLetterSpacing,
+                                            fontFamily = sharedFontFamily,
+                                            fontWeight = sharedFontWeight,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
                                     }
                                 }
-                            )
+                            }
                         }
                     }
                 }
@@ -963,7 +1059,11 @@ fun LiveTypingDisplay(
                         try {
                             focusRequester.requestFocus()
                         } catch (_: Exception) {}
-                        keyboardController?.show()
+                        if (isSoftKeyboardVisible) {
+                            keyboardController?.show()
+                        } else {
+                            keyboardController?.hide()
+                        }
                     }
                     .testTag("typing_active_box"),
                 shape = RoundedCornerShape(14.dp),
@@ -992,7 +1092,7 @@ fun LiveTypingDisplay(
                             color = if (isBanglaBijoy) IndigoPrimary else CyanAccent
                         )
                         Text(
-                            text = "অটো-স্ক্রোল সক্রিয়",
+                            text = if (isSoftKeyboardVisible) "📱 সফট কিবোর্ড সক্রিয়" else "⌨️ এক্সটার্নাল কিবোর্ড মোড",
                             style = MaterialTheme.typography.labelSmall,
                             fontSize = 11.sp,
                             color = EmeraldSuccess
@@ -1005,44 +1105,79 @@ fun LiveTypingDisplay(
                             .fillMaxWidth()
                             .verticalScroll(typedScrollState)
                     ) {
-                        BasicTextField(
-                            value = userInput,
-                            onValueChange = onValueChange,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .focusRequester(focusRequester)
-                                .then(onKeyModifier),
-                            textStyle = TextStyle(
-                                fontSize = sharedFontSize,
-                                lineHeight = sharedLineHeight,
-                                letterSpacing = sharedLetterSpacing,
-                                fontFamily = sharedFontFamily,
-                                fontWeight = sharedFontWeight,
-                                color = MaterialTheme.colorScheme.onSurface
-                            ),
-                            cursorBrush = SolidColor(if (isBanglaBijoy) IndigoPrimary else CyanAccent),
-                            keyboardOptions = KeyboardOptions(
-                                capitalization = KeyboardCapitalization.None,
-                                autoCorrectEnabled = false,
-                                keyboardType = KeyboardType.Text,
-                                imeAction = ImeAction.Default
-                            ),
-                            decorationBox = { innerTextField ->
-                                Box(modifier = Modifier.fillMaxWidth()) {
-                                    if (userInput.isEmpty()) {
-                                        Text(
-                                            text = if (isBanglaBijoy) "এক্সটার্নাল কিবোর্ড থেকে সরাসরি টাইপ করুন (J=ক, Shift+J=খ)..." else "টাইপিং শুরু করুন...",
-                                            fontSize = sharedFontSize,
-                                            lineHeight = sharedLineHeight,
-                                            letterSpacing = sharedLetterSpacing,
-                                            fontFamily = sharedFontFamily,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                                        )
+                        if (isSoftKeyboardVisible) {
+                            BasicTextField(
+                                value = userInput,
+                                onValueChange = onValueChange,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .focusRequester(focusRequester)
+                                    .then(onKeyModifier),
+                                textStyle = TextStyle(
+                                    fontSize = sharedFontSize,
+                                    lineHeight = sharedLineHeight,
+                                    letterSpacing = sharedLetterSpacing,
+                                    fontFamily = sharedFontFamily,
+                                    fontWeight = sharedFontWeight,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                ),
+                                cursorBrush = SolidColor(if (isBanglaBijoy) IndigoPrimary else CyanAccent),
+                                keyboardOptions = KeyboardOptions(
+                                    capitalization = KeyboardCapitalization.None,
+                                    autoCorrectEnabled = false,
+                                    keyboardType = KeyboardType.Text,
+                                    imeAction = ImeAction.Default
+                                ),
+                                decorationBox = { innerTextField ->
+                                    Box(modifier = Modifier.fillMaxWidth()) {
+                                        if (userInput.isEmpty()) {
+                                            Text(
+                                                text = if (isBanglaBijoy) "কিবোর্ড থেকে সরাসরি টাইপ করুন (J=ক, Shift+J=খ)..." else "টাইপিং শুরু করুন...",
+                                                fontSize = sharedFontSize,
+                                                lineHeight = sharedLineHeight,
+                                                letterSpacing = sharedLetterSpacing,
+                                                fontFamily = sharedFontFamily,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                            )
+                                        }
+                                        innerTextField()
                                     }
-                                    innerTextField()
+                                }
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .focusRequester(focusRequester)
+                                    .focusable()
+                                    .then(onKeyModifier)
+                                    .clickable {
+                                        try { focusRequester.requestFocus() } catch (_: Exception) {}
+                                        keyboardController?.hide()
+                                    }
+                            ) {
+                                if (userInput.isEmpty()) {
+                                    Text(
+                                        text = if (isBanglaBijoy) "এক্সটার্নাল কিবোর্ড থেকে সরাসরি টাইপ করুন (J=ক, Shift+J=খ)..." else "টাইপিং শুরু করুন...",
+                                        fontSize = sharedFontSize,
+                                        lineHeight = sharedLineHeight,
+                                        letterSpacing = sharedLetterSpacing,
+                                        fontFamily = sharedFontFamily,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                    )
+                                } else {
+                                    Text(
+                                        text = typedAnnotatedString,
+                                        fontSize = sharedFontSize,
+                                        lineHeight = sharedLineHeight,
+                                        letterSpacing = sharedLetterSpacing,
+                                        fontFamily = sharedFontFamily,
+                                        fontWeight = sharedFontWeight,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
                                 }
                             }
-                        )
+                        }
                     }
                 }
             }
