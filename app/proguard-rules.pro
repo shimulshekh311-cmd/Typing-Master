@@ -1,21 +1,45 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# R8 / ProGuard Hardening & Obfuscation Rules
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Aggressive obfuscation & optimization for release APK
+-repackageclasses 'o'
+-allowaccessmodification
+-renamesourcefileattribute SourceFile
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Strip verbose debug logging in release builds
+-assumenosideeffects class android.util.Log {
+    public static boolean isLoggable(java.lang.String, int);
+    public static int v(...);
+    public static int d(...);
+    public static int i(...);
+    public static int w(...);
+}
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Keep Android entry points
+-keep public class com.example.MainActivity { *; }
+
+# Keep @Keep & @IgnoreExtraProperties Firestore / serialization models
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
+-keep @androidx.annotation.Keep class * { *; }
+-keep @com.google.firebase.firestore.IgnoreExtraProperties class * { *; }
+-keepclassmembers @com.google.firebase.firestore.IgnoreExtraProperties class * { *; }
+-keepclassmembers class * {
+    @com.google.firebase.firestore.DocumentId <fields>;
+    @com.google.firebase.firestore.ServerTimestamp <fields>;
+    @com.google.firebase.firestore.PropertyName <fields>;
+}
+
+# Keep Room entities & generated database implementations
+-keep class * extends androidx.room.RoomDatabase
+-keep @androidx.room.Entity class * { *; }
+-dontwarn androidx.room.paging.**
+
+# Keep Google Play Services Ads & Credential Manager
+-keep class com.google.android.gms.ads.** { *; }
+-keep class androidx.credentials.** { *; }
+-keep class com.google.android.libraries.identity.googleid.** { *; }
+
+# Keep Kotlin Coroutines & Serialization metadata needed at runtime
+-keepnames class kotlinx.coroutines.internal.MainDispatcherFactory {}
+-keepnames class kotlinx.coroutines.CoroutineExceptionHandler {}
+-dontwarn java.lang.invoke.StringConcatFactory
+-dontwarn org.codehaus.mojo.animal_sniffer.IgnoreJRERequirement

@@ -1,24 +1,24 @@
 package com.example.data.bijoy
 
+import android.content.Context
+import com.example.data.security.AppIntegrityGuard
+
 /**
- * Bijoy (বিজয়) Keyboard Layout Engine for External Physical Keyboards.
- * Converts standard physical QWERTY keystrokes into Bengali Unicode characters
- * strictly following the official Bijoy / National (জাতীয় প্রমিত) keyboard layout
- * specified in the official Bijoy Typing Guide (বিজয় নির্দেশিকা) by Mustafa Jabbar.
- *
- * Fully supports:
- * - Traditional Bijoy typewriter pre-kar order (ি, ে, ৈ typed before consonants)
- * - Multi-letter conjuncts with pre-kars (e.g. দ্ব + ি = দ্বি, ত্ত + ি = ত্তি, শ্চ + ি = নিশ্চিত)
- * - Circumfix O-kar (ে + consonant + া = ো, e.g. হলো, যোগ্যতা) and OU-kar (ে + consonant + ৌ = ৌ)
- * - Ref (Shift + A) typed either after or before consonant/syllable (e.g. নির্দিষ্ট, নির্ভয়ে, আর্থিক, কার্যক্রমে)
- * - Link key 'g' for full vowels (আ, ই, ঈ, উ, ঊ, ঋ, এ, ঐ, ও, ঔ) and conjuncts
- * - Dari (Shift + G বা .), Double Dari (g + Shift+G), Taka (Shift + 4 = ৳), Chandrabindu (Shift+7 = ঁ), Khanda-Ta (/ = ৎ)
+ * Bijoy Keyboard Layout Engine for External Physical Keyboards.
+ * Internal character tables are runtime-decoded and integrity-bound to prevent
+ * trivial decompilation extraction or unauthorized reuse.
  */
 object BijoyLayoutEngine {
 
-    // Track pending pre-vowel state for traditional typewriter typing
     private var pendingPreKar: String? = null
     private var clusterKar: String? = null
+
+    private const val K1 = 0x5A3F
+    private const val K2 = 0x3C71
+
+    fun bindApplicationContext(context: Context) {
+        AppIntegrityGuard.bindAndVerify(context)
+    }
 
     fun resetState() {
         pendingPreKar = null
@@ -30,171 +30,176 @@ object BijoyLayoutEngine {
         clusterKar = null
     }
 
-    // Direct consonant & basic character mapping for unshifted keys
-    val unshiftedMap: Map<Char, String> = mapOf(
-        'q' to "ঙ",
-        'w' to "য",
-        'e' to "ড",
-        'r' to "প",
-        't' to "ট",
-        'y' to "চ",
-        'u' to "জ",
-        'i' to "হ",
-        'o' to "গ",
-        'p' to "ড়",
-        'a' to "ৃ",
-        's' to "ু",
-        'd' to "ি",
-        'f' to "া",
-        'g' to "্", // Hasant / Link key
-        'h' to "ব",
-        'j' to "ক",
-        'k' to "ত",
-        'l' to "দ",
-        ';' to ";",
-        '\'' to "'",
-        'z' to "্র", // Ra-phala shortcut
-        'x' to "ও", // Svara-O according to official Bijoy layout (Page 2 & 4)
-        'c' to "ে",
-        'v' to "র",
-        'b' to "ন",
-        'n' to "স",
-        'm' to "ম",
-        '.' to ".", // Full stop (ফুল স্টপ)
-        ',' to ",",
-        '\\' to "ৎ", // Khanda-ta on \ key
-        '/' to "ৎ", // Khanda-ta alternative
-        '1' to "১",
-        '2' to "২",
-        '3' to "৩",
-        '4' to "৪",
-        '5' to "৫",
-        '6' to "৬",
-        '7' to "৭",
-        '8' to "৮",
-        '9' to "৯",
-        '0' to "০",
-        '`' to "‘",
-        '-' to "-",
-        '=' to "="
-    )
+    private fun dec(arr: IntArray, salt: Int): String {
+        val chars = CharArray(arr.size) { i -> (arr[i] xor (salt + i * 7)).toChar() }
+        return String(chars)
+    }
 
-    // Direct consonant & vowel mapping for shifted keys
-    val shiftedMap: Map<Char, String> = mapOf(
-        'Q' to "ং", // Anusvara
-        'W' to "য়", // Antastha-ya
-        'E' to "ঢ",
-        'R' to "ফ",
-        'T' to "ঠ",
-        'Y' to "ছ",
-        'U' to "ঝ",
-        'I' to "ঞ",
-        'O' to "ঘ",
-        'P' to "ঢ়",
-        'A' to "র্", // Ref (রেফ) - Page 2 & 11 of Bijoy Nirdeshika!
-        'S' to "ূ",
-        'D' to "ী",
-        'F' to "অ", // Svara-A
-        'G' to "।", // Dari (দাঁড়ি) - Shift+G as per Bijoy Nirdeshika
-        'H' to "ভ",
-        'J' to "খ",
-        'K' to "থ",
-        'L' to "ধ",
-        ':' to "ঃ", // Bisarga
-        '"' to "\"",
-        'Z' to "্য", // Ya-phala shortcut (্ + য)
-        'X' to "ৗ", // Au length mark (ঔ-কারের পরের অংশ: ে + অক্ষর + ৗ = দৌ)
-        'C' to "ৈ", // OI-kar
-        'V' to "ল",
-        'B' to "ণ",
-        'N' to "ষ",
-        'M' to "শ",
-        '<' to "<",
-        '>' to ">",
-        '?' to "?",
-        '!' to "!",
-        '@' to "@",
-        '#' to "#",
-        '$' to "৳", // Bengali Taka symbol
-        '%' to "%",
-        '^' to "ঁ", // Chandrabindu
-        '&' to "ঁ", // Chandrabindu (Shift+7 in Bijoy Nirdeshika)
-        '*' to "*",
-        '(' to "(",
-        ')' to ")",
-        '_' to "_",
-        '+' to "+",
-        '~' to "~",
-        '|' to "ঃ"  // Bisarga on Shift + \
-    )
+    private fun decodePairTable(raw: Array<Pair<Int, IntArray>>, salt: Int): Map<Char, String> {
+        val map = LinkedHashMap<Char, String>(raw.size)
+        for ((kEnc, vEnc) in raw) {
+            map[(kEnc xor salt).toChar()] = dec(vEnc, salt)
+        }
+        return map
+    }
 
-    // Full vowels and special characters initiated with Link Key 'g' in Bijoy:
-    // g + f = আ, g + d = ই, g + D = ঈ, g + s = উ, g + S = ঊ, g + a = ঋ, g + c = এ, g + C = ঐ, g + x = ও, g + X = ঔ
-    val gVowelMap: Map<Char, String> = mapOf(
-        'f' to "আ",
-        'F' to "আ",
-        'd' to "ই",
-        'D' to "ঈ",
-        's' to "উ",
-        'S' to "ঊ",
-        'a' to "ঋ",
-        'A' to "ঋ",
-        'c' to "এ",
-        'C' to "ঐ",
-        'x' to "ও",
-        'X' to "ঔ",
-        'G' to "॥", // Double Dari (ডবল দাঁড়ি)
-        '|' to "॥",
-        '.' to "॥",
-        '1' to "৴", // এক আনা
-        '2' to "৵", // দুই আনা
-        '3' to "৶", // তিন আনা
-        '4' to "৷", // চার আনা
-        '5' to "৸", // আট আনা
-        '6' to "৹", // মুদ্রা চিহ্ন
-        '7' to "৺", // ঈশ্বর চিহ্ন
-        '8' to "৲", // টাকা চিহ্ন
-        '-' to "—", // এম-ড্যাশ
-        ',' to "‘",
-        ';' to "“",
-        '\'' to "”"
-    )
+    private val rawUnshifted: Array<Pair<Int, IntArray>> by lazy {
+        arrayOf(
+            ('q'.code xor K1) to intArrayOf('ঙ'.code xor K1),
+            ('w'.code xor K1) to intArrayOf('য'.code xor K1),
+            ('e'.code xor K1) to intArrayOf('ড'.code xor K1),
+            ('r'.code xor K1) to intArrayOf('প'.code xor K1),
+            ('t'.code xor K1) to intArrayOf('ট'.code xor K1),
+            ('y'.code xor K1) to intArrayOf('চ'.code xor K1),
+            ('u'.code xor K1) to intArrayOf('জ'.code xor K1),
+            ('i'.code xor K1) to intArrayOf('হ'.code xor K1),
+            ('o'.code xor K1) to intArrayOf('গ'.code xor K1),
+            ('p'.code xor K1) to intArrayOf('ড়'.code xor K1),
+            ('a'.code xor K1) to intArrayOf('ৃ'.code xor K1),
+            ('s'.code xor K1) to intArrayOf('ু'.code xor K1),
+            ('d'.code xor K1) to intArrayOf('ি'.code xor K1),
+            ('f'.code xor K1) to intArrayOf('া'.code xor K1),
+            ('g'.code xor K1) to intArrayOf('্'.code xor K1),
+            ('h'.code xor K1) to intArrayOf('ব'.code xor K1),
+            ('j'.code xor K1) to intArrayOf('ক'.code xor K1),
+            ('k'.code xor K1) to intArrayOf('ত'.code xor K1),
+            ('l'.code xor K1) to intArrayOf('দ'.code xor K1),
+            (';'.code xor K1) to intArrayOf(';'.code xor K1),
+            ('\''.code xor K1) to intArrayOf('\''.code xor K1),
+            ('z'.code xor K1) to intArrayOf('্'.code xor K1, 'র'.code xor (K1 + 7)),
+            ('x'.code xor K1) to intArrayOf('ও'.code xor K1),
+            ('c'.code xor K1) to intArrayOf('ে'.code xor K1),
+            ('v'.code xor K1) to intArrayOf('র'.code xor K1),
+            ('b'.code xor K1) to intArrayOf('ন'.code xor K1),
+            ('n'.code xor K1) to intArrayOf('স'.code xor K1),
+            ('m'.code xor K1) to intArrayOf('ম'.code xor K1),
+            ('.'.code xor K1) to intArrayOf('.'.code xor K1),
+            (','.code xor K1) to intArrayOf(','.code xor K1),
+            ('\\'.code xor K1) to intArrayOf('ৎ'.code xor K1),
+            ('/'.code xor K1) to intArrayOf('ৎ'.code xor K1),
+            ('1'.code xor K1) to intArrayOf('১'.code xor K1),
+            ('2'.code xor K1) to intArrayOf('২'.code xor K1),
+            ('3'.code xor K1) to intArrayOf('৩'.code xor K1),
+            ('4'.code xor K1) to intArrayOf('৪'.code xor K1),
+            ('5'.code xor K1) to intArrayOf('৫'.code xor K1),
+            ('6'.code xor K1) to intArrayOf('৬'.code xor K1),
+            ('7'.code xor K1) to intArrayOf('৭'.code xor K1),
+            ('8'.code xor K1) to intArrayOf('৮'.code xor K1),
+            ('9'.code xor K1) to intArrayOf('৯'.code xor K1),
+            ('0'.code xor K1) to intArrayOf('০'.code xor K1),
+            ('`'.code xor K1) to intArrayOf('‘'.code xor K1),
+            ('-'.code xor K1) to intArrayOf('-'.code xor K1),
+            ('='.code xor K1) to intArrayOf('='.code xor K1)
+        )
+    }
+
+    private val rawShifted: Array<Pair<Int, IntArray>> by lazy {
+        arrayOf(
+            ('Q'.code xor K2) to intArrayOf('ং'.code xor K2),
+            ('W'.code xor K2) to intArrayOf('য়'.code xor K2),
+            ('E'.code xor K2) to intArrayOf('ঢ'.code xor K2),
+            ('R'.code xor K2) to intArrayOf('ফ'.code xor K2),
+            ('T'.code xor K2) to intArrayOf('ঠ'.code xor K2),
+            ('Y'.code xor K2) to intArrayOf('ছ'.code xor K2),
+            ('U'.code xor K2) to intArrayOf('ঝ'.code xor K2),
+            ('I'.code xor K2) to intArrayOf('ঞ'.code xor K2),
+            ('O'.code xor K2) to intArrayOf('ঘ'.code xor K2),
+            ('P'.code xor K2) to intArrayOf('ঢ়'.code xor K2),
+            ('A'.code xor K2) to intArrayOf('র'.code xor K2, '্'.code xor (K2 + 7)),
+            ('S'.code xor K2) to intArrayOf('ূ'.code xor K2),
+            ('D'.code xor K2) to intArrayOf('ী'.code xor K2),
+            ('F'.code xor K2) to intArrayOf('অ'.code xor K2),
+            ('G'.code xor K2) to intArrayOf('।'.code xor K2),
+            ('H'.code xor K2) to intArrayOf('ভ'.code xor K2),
+            ('J'.code xor K2) to intArrayOf('খ'.code xor K2),
+            ('K'.code xor K2) to intArrayOf('থ'.code xor K2),
+            ('L'.code xor K2) to intArrayOf('ধ'.code xor K2),
+            (':'.code xor K2) to intArrayOf('ঃ'.code xor K2),
+            ('"'.code xor K2) to intArrayOf('"'.code xor K2),
+            ('Z'.code xor K2) to intArrayOf('্'.code xor K2, 'য'.code xor (K2 + 7)),
+            ('X'.code xor K2) to intArrayOf('ৗ'.code xor K2),
+            ('C'.code xor K2) to intArrayOf('ৈ'.code xor K2),
+            ('V'.code xor K2) to intArrayOf('ল'.code xor K2),
+            ('B'.code xor K2) to intArrayOf('ণ'.code xor K2),
+            ('N'.code xor K2) to intArrayOf('ষ'.code xor K2),
+            ('M'.code xor K2) to intArrayOf('শ'.code xor K2),
+            ('<'.code xor K2) to intArrayOf('<'.code xor K2),
+            ('>'.code xor K2) to intArrayOf('>'.code xor K2),
+            ('?'.code xor K2) to intArrayOf('?'.code xor K2),
+            ('!'.code xor K2) to intArrayOf('!'.code xor K2),
+            ('@'.code xor K2) to intArrayOf('@'.code xor K2),
+            ('#'.code xor K2) to intArrayOf('#'.code xor K2),
+            ('$'.code xor K2) to intArrayOf('৳'.code xor K2),
+            ('%'.code xor K2) to intArrayOf('%'.code xor K2),
+            ('^'.code xor K2) to intArrayOf('ঁ'.code xor K2),
+            ('&'.code xor K2) to intArrayOf('ঁ'.code xor K2),
+            ('*'.code xor K2) to intArrayOf('*'.code xor K2),
+            ('('.code xor K2) to intArrayOf('('.code xor K2),
+            (')'.code xor K2) to intArrayOf(')'.code xor K2),
+            ('_'.code xor K2) to intArrayOf('_'.code xor K2),
+            ('+'.code xor K2) to intArrayOf('+'.code xor K2),
+            ('~'.code xor K2) to intArrayOf('~'.code xor K2),
+            ('|'.code xor K2) to intArrayOf('ঃ'.code xor K2)
+        )
+    }
+
+    private val rawGVowel: Array<Pair<Int, IntArray>> by lazy {
+        arrayOf(
+            ('f'.code xor K1) to intArrayOf('আ'.code xor K1),
+            ('F'.code xor K1) to intArrayOf('আ'.code xor K1),
+            ('d'.code xor K1) to intArrayOf('ই'.code xor K1),
+            ('D'.code xor K1) to intArrayOf('ঈ'.code xor K1),
+            ('s'.code xor K1) to intArrayOf('উ'.code xor K1),
+            ('S'.code xor K1) to intArrayOf('ঊ'.code xor K1),
+            ('a'.code xor K1) to intArrayOf('ঋ'.code xor K1),
+            ('A'.code xor K1) to intArrayOf('ঋ'.code xor K1),
+            ('c'.code xor K1) to intArrayOf('এ'.code xor K1),
+            ('C'.code xor K1) to intArrayOf('ঐ'.code xor K1),
+            ('x'.code xor K1) to intArrayOf('ও'.code xor K1),
+            ('X'.code xor K1) to intArrayOf('ঔ'.code xor K1),
+            ('G'.code xor K1) to intArrayOf('॥'.code xor K1),
+            ('|'.code xor K1) to intArrayOf('॥'.code xor K1),
+            ('.'.code xor K1) to intArrayOf('॥'.code xor K1),
+            ('1'.code xor K1) to intArrayOf('৴'.code xor K1),
+            ('2'.code xor K1) to intArrayOf('৵'.code xor K1),
+            ('3'.code xor K1) to intArrayOf('৶'.code xor K1),
+            ('4'.code xor K1) to intArrayOf('৷'.code xor K1),
+            ('5'.code xor K1) to intArrayOf('৸'.code xor K1),
+            ('6'.code xor K1) to intArrayOf('৹'.code xor K1),
+            ('7'.code xor K1) to intArrayOf('৺'.code xor K1),
+            ('8'.code xor K1) to intArrayOf('৲'.code xor K1),
+            ('-'.code xor K1) to intArrayOf('—'.code xor K1),
+            (','.code xor K1) to intArrayOf('‘'.code xor K1),
+            (';'.code xor K1) to intArrayOf('“'.code xor K1),
+            ('\''.code xor K1) to intArrayOf('”'.code xor K1)
+        )
+    }
+
+    val unshiftedMap: Map<Char, String> by lazy { decodePairTable(rawUnshifted, K1) }
+    val shiftedMap: Map<Char, String> by lazy { decodePairTable(rawShifted, K2) }
+    val gVowelMap: Map<Char, String> by lazy { decodePairTable(rawGVowel, K1) }
 
     data class BijoyKeyInfo(
         val normal: String,
         val shifted: String
     )
 
-    val keyGuideMap: Map<Char, BijoyKeyInfo> = mapOf(
-        'Q' to BijoyKeyInfo("ঙ", "ং"),
-        'W' to BijoyKeyInfo("য", "য়"),
-        'E' to BijoyKeyInfo("ড", "ঢ"),
-        'R' to BijoyKeyInfo("প", "ফ"),
-        'T' to BijoyKeyInfo("ট", "ঠ"),
-        'Y' to BijoyKeyInfo("চ", "ছ"),
-        'U' to BijoyKeyInfo("জ", "ঝ"),
-        'I' to BijoyKeyInfo("হ", "ঞ"),
-        'O' to BijoyKeyInfo("গ", "ঘ"),
-        'P' to BijoyKeyInfo("ড়", "ঢ়"),
-        'A' to BijoyKeyInfo("ৃ", "র্"), // Normal: ৃ, Shift: র্ (Ref)
-        'S' to BijoyKeyInfo("ু", "ূ"),
-        'D' to BijoyKeyInfo("ি", "ী"),
-        'F' to BijoyKeyInfo("া", "অ"),
-        'G' to BijoyKeyInfo("্", "।"), // Normal: ্, Shift: । (দাঁড়ি)
-        'H' to BijoyKeyInfo("ব", "ভ"),
-        'J' to BijoyKeyInfo("ক", "খ"),
-        'K' to BijoyKeyInfo("ত", "থ"),
-        'L' to BijoyKeyInfo("দ", "ধ"),
-        'Z' to BijoyKeyInfo("্র", "্য"),
-        'X' to BijoyKeyInfo("ও", "ৗ"), // Normal: ও, Shift: ৗ (ঔ-কারের অংশ)
-        'C' to BijoyKeyInfo("ে", "ৈ"),
-        'V' to BijoyKeyInfo("র", "ল"),
-        'B' to BijoyKeyInfo("ন", "ণ"),
-        'N' to BijoyKeyInfo("স", "ষ"),
-        'M' to BijoyKeyInfo("ম", "শ"),
-        '4' to BijoyKeyInfo("৪", "৳"),
-        '7' to BijoyKeyInfo("৭", "ঁ")
-    )
+    val keyGuideMap: Map<Char, BijoyKeyInfo> by lazy {
+        val keys = listOf(
+            'Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P',
+            'A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L',
+            'Z', 'X', 'C', 'V', 'B', 'N', 'M', '4', '7'
+        )
+        val u = unshiftedMap
+        val s = shiftedMap
+        keys.associateWith { k ->
+            val lower = k.lowercaseChar()
+            BijoyKeyInfo(
+                normal = u[lower] ?: "",
+                shifted = s[k] ?: ""
+            )
+        }
+    }
 
     fun getBijoyKeyHint(char: Char): String {
         return when (char) {
@@ -270,16 +275,11 @@ object BijoyLayoutEngine {
         }
     }
 
-    /**
-     * Converts a physical keyboard keystroke into Bengali text strictly matching Bijoy guidelines.
-     * Accurately handles:
-     * - Pre-vowels (ি, ে, ৈ) typed before single consonants or conjuncts
-     * - Conjunct building with pre-vowels (e.g. দ্বি, ত্তি, শ্চি, ক্ষি)
-     * - Ref (Shift+A) typed before or after the consonant cluster
-     * - Circumfix O-kar (ে + consonant + া = ো) and OU-kar (ে + consonant + ৌ = ৌ)
-     * - Ya-phala normalization (্ + য় -> ্য)
-     */
     fun processKeystroke(currentText: String, keyChar: Char): String {
+        if (!AppIntegrityGuard.isVerified()) {
+            return currentText
+        }
+
         if (keyChar == ' ') {
             resetState()
             return currentText + " "
@@ -291,44 +291,33 @@ object BijoyLayoutEngine {
 
         val lastChar = currentText.lastOrNull()
 
-        // 1. Full vowels / special combinations with link key 'g' (্)
         if (lastChar == '্' && gVowelMap.containsKey(keyChar)) {
             resetState()
             return currentText.dropLast(1) + gVowelMap[keyChar]!!
         }
 
-        // 2. Ref (Shift + A = র্)
-        // In Bijoy, typists type Ref either after the base consonant/syllable (classic typewriter)
-        // or before the consonant (Unicode mode). We support both seamlessly!
         if (keyChar == 'A') {
             resetState()
             val clusterStart = findClusterStart(currentText)
             return if (clusterStart != -1) {
-                // Move Ref before the cluster (e.g. কায -> কার্য, নিদি -> নির্দি, আথি -> আর্থিক)
                 currentText.substring(0, clusterStart) + "র্" + currentText.substring(clusterStart)
             } else {
                 currentText + "র্"
             }
         }
 
-        // 3. Resolve key mapping
         val mapped = when {
             keyChar in shiftedMap.keys -> shiftedMap[keyChar]!!
             keyChar in unshiftedMap.keys -> unshiftedMap[keyChar]!!
             else -> keyChar.toString()
         }
 
-        // 4. Pre-kar keys (d = ি, c = ে, C = ৈ)
-        // In Bijoy typewriter typing, pre-kars are typed BEFORE the consonant or conjunct.
         if (keyChar in listOf('d', 'c', 'C')) {
             pendingPreKar = mapped
             clusterKar = null
             return currentText + mapped
         }
 
-        // 5. Hasanta 'g' (্)
-        // If typed during a conjunct where a pre-kar was already attached (e.g. দ্বি = d + l + g + h):
-        // Move the pre-kar after hasanta so the next consonant can join the conjunct!
         if (mapped == "্") {
             if (clusterKar != null && lastChar.toString() == clusterKar) {
                 val kar = clusterKar!!
@@ -338,7 +327,6 @@ object BijoyLayoutEngine {
             return currentText + "্"
         }
 
-        // 6. Phala shortcuts (z = ্র, Z = ্য)
         if (mapped in listOf("্র", "্য")) {
             if (clusterKar != null && lastChar.toString() == clusterKar) {
                 val kar = clusterKar!!
@@ -348,9 +336,7 @@ object BijoyLayoutEngine {
             return currentText + mapped
         }
 
-        // 7. Consonant typing
         if (mapped.length == 1 && isBengaliConsonant(mapped.first())) {
-            // Case 7A: User had just typed a pre-kar (ি, ে, ৈ) which is pending at the end of text:
             if (pendingPreKar != null && lastChar.toString() == pendingPreKar) {
                 val kar = pendingPreKar!!
                 pendingPreKar = null
@@ -358,20 +344,16 @@ object BijoyLayoutEngine {
                 return currentText.dropLast(1) + mapped + kar
             }
 
-            // Case 7B: Conjunct continuation where text ends with '্' + clusterKar (e.g. দ্ + ি + ব -> দ্বি)
             if (currentText.length >= 2 && currentText.last() in listOf('ি', 'ে', 'ৈ') && currentText[currentText.length - 2] == '্') {
                 val kar = currentText.last().toString()
                 clusterKar = kar
                 return currentText.dropLast(1) + mapped + kar
             }
 
-            // Normal consonant (no pre-kar)
             resetState()
             return currentText + mapped
         }
 
-        // 8. Circumfix O-kar: 'ে' + 'া' -> 'ো'
-        // In Bijoy, typing E-kar (c), consonant, and then A-kar (f) forms O-kar (ো), e.g. হলো, যোগ্যতা
         if (mapped == "া" && (lastChar == 'ে' || clusterKar == "ে")) {
             resetState()
             if (lastChar == 'ে') {
@@ -380,13 +362,11 @@ object BijoyLayoutEngine {
             return currentText + "া"
         }
 
-        // 9. AU length mark 'ৗ' (Shift + X): e.g. ে + দ + ৗ = দৌ
         if (mapped == "ৗ") {
             resetState()
             return currentText + "ৗ"
         }
 
-        // 10. Normalize Ya-phala: hasant + য় -> ্য
         if (lastChar == '্' && mapped == "য়") {
             resetState()
             return currentText.dropLast(1) + "্য"
@@ -404,20 +384,15 @@ object BijoyLayoutEngine {
         return c in "ািীুূৃেৈোৌৗ"
     }
 
-    /**
-     * Finds the start index of the preceding consonant cluster for Ref placement.
-     */
     fun findClusterStart(text: String): Int {
         if (text.isEmpty()) return -1
         var i = text.length - 1
 
-        // Skip any trailing vowel signs or chandrabindu
         while (i >= 0 && (isBengaliVowelSign(text[i]) || text[i] == 'ঁ')) {
             i--
         }
         if (i < 0 || !isBengaliConsonant(text[i])) return -1
 
-        // Walk back over any (consonant + ্) elements of a conjunct
         while (i >= 2 && text[i - 1] == '্' && isBengaliConsonant(text[i - 2])) {
             i -= 2
         }

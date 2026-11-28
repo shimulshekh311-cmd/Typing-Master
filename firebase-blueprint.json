@@ -44,12 +44,27 @@
         "language",
         "updatedAt"
       ]
+    },
+    "AppConfigDocument": {
+      "title": "AppConfigDocument",
+      "description": "Remote admin configuration for House Ads, AdMob layering, passages, lessons, and sample templates",
+      "type": "object",
+      "properties": {
+        "updatedAtMs": {
+          "type": "integer",
+          "description": "Timestamp in milliseconds of last admin publish"
+        }
+      }
     }
   },
   "firestore": {
     "/leaderboard/{userId}": {
       "schema": "LeaderboardEntry",
       "description": "Public leaderboard storing personal best typing records per user"
+    },
+    "/app_config/{configId}": {
+      "schema": "AppConfigDocument",
+      "description": "Publicly readable app configuration documents (ads_config, content_config) writable only by verified Admin"
     }
   }
 }

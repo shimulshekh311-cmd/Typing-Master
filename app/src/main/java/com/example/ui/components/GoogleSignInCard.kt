@@ -57,6 +57,7 @@ fun GoogleSignInCard(
     authMessage: String?,
     onSignIn: () -> Unit,
     onSignOut: () -> Unit,
+    isBanglaUi: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -97,13 +98,17 @@ fun GoogleSignInCard(
 
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "গুগল একাউন্ট দিয়ে যুক্ত হন",
+                            text = if (isBanglaUi) "গুগল একাউন্ট দিয়ে যুক্ত হন" else "Sign in with Google",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "অনলাইন লিডারবোর্ডে আপনার সর্বোচ্চ গতির রেকর্ড যুক্ত করুন",
+                            text = if (isBanglaUi) {
+                                "অনলাইন লিডারবোর্ডে আপনার সর্বোচ্চ গতির রেকর্ড যুক্ত করুন"
+                            } else {
+                                "Sync your progress and post your best speed to the leaderboard"
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -134,7 +139,7 @@ fun GoogleSignInCard(
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = "গুগল একাউন্টে যুক্ত হচ্ছে...",
+                            text = if (isBanglaUi) "গুগল একাউন্টে যুক্ত হচ্ছে..." else "Signing in with Google...",
                             color = Color(0xFF1F2937),
                             fontWeight = FontWeight.Bold
                         )
@@ -198,7 +203,7 @@ fun GoogleSignInCard(
                         Column {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    text = currentUser.displayName ?: "ব্যবহারকারী",
+                                    text = currentUser.displayName ?: if (isBanglaUi) "ব্যবহারকারী" else "User",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface
@@ -212,7 +217,7 @@ fun GoogleSignInCard(
                                 )
                             }
                             Text(
-                                text = currentUser.email ?: "সংযুক্ত গুগল একাউন্ট",
+                                text = currentUser.email ?: if (isBanglaUi) "সংযুক্ত গুগল একাউন্ট" else "Connected Google Account",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

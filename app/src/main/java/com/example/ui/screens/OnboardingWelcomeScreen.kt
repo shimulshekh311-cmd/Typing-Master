@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -32,6 +33,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -78,37 +80,71 @@ fun OnboardingWelcomeScreen(
     val isSigningIn by viewModel.isSigningIn.collectAsStateWithLifecycle()
     val currentUser by viewModel.currentUser.collectAsStateWithLifecycle()
     val authMessage by viewModel.authMessage.collectAsStateWithLifecycle()
+    val isBanglaUi by viewModel.isBanglaUi.collectAsStateWithLifecycle()
 
-    val slides = listOf(
-        OnboardingSlideItem(
-            title = "বাংলা ও ইংরেজি টাইপিং শিক্ষা",
-            subtitle = "সহজে ও দ্রুত টাইপিং শিখুন",
-            description = "বর্ণমালা, যুক্তবর্ণ, শব্দ ও পূর্ণ বাক্যের ধাপে ধাপে ইন্টারঅ্যাকটিভ পাঠ এবং স্ক্রিন কি-বোর্ড গাইড।",
-            badge = "ইন্টারেক্টিভ লেসন",
-            imageResId = R.drawable.img_slide_typing
-        ),
-        OnboardingSlideItem(
-            title = "লাইভ টাইপিং স্পিড টেস্ট",
-            subtitle = "WPM ও নির্ভুলতা পরিমাপ করুন",
-            description = "প্রতি মিনিটের শব্দ গতি (WPM), অ্যাকুরেসি হার এবং লাইভ ভুল সংশোধন দিয়ে টাইপিং স্পিড দ্রুত বাড়ান।",
-            badge = "রিয়েল-টাইম মেট্রিক্স",
-            imageResId = R.drawable.img_slide_speedtest
-        ),
-        OnboardingSlideItem(
-            title = "অনলাইন গ্লোবাল লিডারবোর্ড",
-            subtitle = "সবার সাথে প্রতিযোগিতা করুন",
-            description = "গুগল একাউন্টে লগইন করে নিজের সেরা টাইপিং রেকর্ড জাতীয় অনলাইন লিডারবোর্ডে যুক্ত করুন ও র‍্যাঙ্কিং দেখুন।",
-            badge = "লাইভ লিডারবোর্ড",
-            imageResId = R.drawable.img_slide_leaderboard
-        ),
-        OnboardingSlideItem(
-            title = "ব্যক্তিগত ও মাসিক প্রগ্রেস রিপোর্ট",
-            subtitle = "আপনার টাইপিং ট্র্যাক করুন",
-            description = "ক্লাউড অটো-সিঙ্ক সহ প্রতিটি টেস্টের ফলাফল ও বিগত দিনগুলোর অগ্রগতির গ্রাফিক্যাল রিপোর্ট।",
-            badge = "ক্লাউড ব্যাকআপ ও রিপোর্ট",
-            imageResId = R.drawable.img_slide_report
+    val slides = if (isBanglaUi) {
+        listOf(
+            OnboardingSlideItem(
+                title = "বাংলা ও ইংরেজি টাইপিং শিক্ষা",
+                subtitle = "সহজে ও দ্রুত টাইপিং শিখুন",
+                description = "বর্ণমালা, যুক্তবর্ণ, শব্দ ও পূর্ণ বাক্যের ধাপে ধাপে ইন্টারঅ্যাকটিভ পাঠ এবং স্ক্রিন কি-বোর্ড গাইড।",
+                badge = "ইন্টারেক্টিভ লেসন",
+                imageResId = R.drawable.img_slide_typing
+            ),
+            OnboardingSlideItem(
+                title = "লাইভ টাইপিং স্পিড টেস্ট",
+                subtitle = "WPM ও নির্ভুলতা পরিমাপ করুন",
+                description = "প্রতি মিনিটের শব্দ গতি (WPM), অ্যাকুরেসি হার এবং লাইভ ভুল সংশোধন দিয়ে টাইপিং স্পিড দ্রুত বাড়ান।",
+                badge = "রিয়েল-টাইম মেট্রিক্স",
+                imageResId = R.drawable.img_slide_speedtest
+            ),
+            OnboardingSlideItem(
+                title = "অনলাইন গ্লোবাল লিডারবোর্ড",
+                subtitle = "সবার সাথে প্রতিযোগিতা করুন",
+                description = "গুগল একাউন্টে লগইন করে নিজের সেরা টাইপিং রেকর্ড অনলাইন লিডারবোর্ডে যুক্ত করুন ও র‍্যাঙ্কিং দেখুন।",
+                badge = "লাইভ লিডারবোর্ড",
+                imageResId = R.drawable.img_slide_leaderboard
+            ),
+            OnboardingSlideItem(
+                title = "ব্যক্তিগত ও মাসিক প্রগ্রেস রিপোর্ট",
+                subtitle = "আপনার টাইপিং ট্র্যাক করুন",
+                description = "ক্লাউড অটো-সিঙ্ক সহ প্রতিটি টেস্টের ফলাফল ও বিগত দিনগুলোর অগ্রগতির গ্রাফিক্যাল রিপোর্ট।",
+                badge = "ক্লাউড ব্যাকআপ ও রিপোর্ট",
+                imageResId = R.drawable.img_slide_report
+            )
         )
-    )
+    } else {
+        listOf(
+            OnboardingSlideItem(
+                title = "English & Bangla Typing",
+                subtitle = "Learn Typing Fast & Easily",
+                description = "Step-by-step interactive lessons for letters, words, sentences, and an on-screen keyboard guide.",
+                badge = "Interactive Lessons",
+                imageResId = R.drawable.img_slide_typing
+            ),
+            OnboardingSlideItem(
+                title = "Live Typing Speed Test",
+                subtitle = "Measure WPM & Accuracy",
+                description = "Boost your typing speed with real-time WPM tracking, accuracy metrics, and instant error feedback.",
+                badge = "Real-Time Metrics",
+                imageResId = R.drawable.img_slide_speedtest
+            ),
+            OnboardingSlideItem(
+                title = "Online Global Leaderboard",
+                subtitle = "Compete With Everyone",
+                description = "Sign in with Google to save your best typing records to the online leaderboard and check rankings.",
+                badge = "Live Leaderboard",
+                imageResId = R.drawable.img_slide_leaderboard
+            ),
+            OnboardingSlideItem(
+                title = "Personal & Monthly Reports",
+                subtitle = "Track Your Progress",
+                description = "Automatic cloud backup with full test history and visual charts for daily speed and accuracy.",
+                badge = "Reports & Cloud Sync",
+                imageResId = R.drawable.img_slide_report
+            )
+        )
+    }
 
     val pagerState = rememberPagerState(pageCount = { slides.size })
 
@@ -233,7 +269,8 @@ fun OnboardingWelcomeScreen(
                 .fillMaxWidth()
                 .statusBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Surface(
                 shape = CircleShape,
@@ -258,6 +295,22 @@ fun OnboardingWelcomeScreen(
                         color = Color.White
                     )
                 }
+            }
+
+            Surface(
+                onClick = { viewModel.toggleUiLanguage() },
+                shape = CircleShape,
+                color = Color.Black.copy(alpha = 0.65f),
+                border = BorderStroke(1.dp, CyanAccent.copy(alpha = 0.6f)),
+                modifier = Modifier.testTag("onboarding_ui_lang_toggle")
+            ) {
+                Text(
+                    text = if (isBanglaUi) "EN / বাংলা" else "EN / বাং",
+                    color = CyanAccent,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                )
             }
         }
 
@@ -333,7 +386,7 @@ fun OnboardingWelcomeScreen(
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
-                        text = "গুগল একাউন্টে যুক্ত হচ্ছে...",
+                        text = if (isBanglaUi) "গুগল একাউন্টে যুক্ত হচ্ছে..." else "Signing in with Google...",
                         color = Color.Black,
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp
@@ -353,6 +406,31 @@ fun OnboardingWelcomeScreen(
                         fontSize = 16.sp
                     )
                 }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Guest Mode / Direct entry for Amazon Fire OS & users without Play Services
+            OutlinedButton(
+                onClick = {
+                    viewModel.continueAsGuest()
+                    onDismissOrContinue()
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("onboarding_guest_button"),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.2.dp, CyanAccent.copy(alpha = 0.7f)),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = CyanAccent
+                )
+            ) {
+                Text(
+                    text = if (isBanglaUi) "গেস্ট হিসেবে সরাসরি শুরু করুন" else "Continue as Guest",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp
+                )
             }
 
             Spacer(modifier = Modifier.height(4.dp))

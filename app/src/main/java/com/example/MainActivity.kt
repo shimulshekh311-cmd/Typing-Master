@@ -38,7 +38,9 @@ import com.example.ui.navigation.MainDestination
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.ui.components.AdminPinDialog
 import com.example.ui.screens.AccountScreen
+import com.example.ui.screens.AdminPanelScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.OnboardingWelcomeScreen
 import com.example.ui.screens.PersonalReportScreen
@@ -58,6 +60,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        // Bind package integrity context to Bijoy layout engine
+        com.example.data.bijoy.BijoyLayoutEngine.bindApplicationContext(applicationContext)
 
         // Safely initialize Firebase App
         com.example.data.repository.FirebaseHelper.ensureInitialized(applicationContext)
@@ -86,26 +91,18 @@ class MainActivity : ComponentActivity() {
 
 enum class ScreenState {
     TABS,
-    ACTIVE_SESSION
+    ACTIVE_SESSION,
+    ADMIN_PANEL
 }
 
 @Composable
 fun MainAppContent(viewModel: TypingViewModel) {
     val currentUser by viewModel.currentUser.collectAsStateWithLifecycle()
-    val appUpdateInfo by viewModel.appUpdateInfo.collectAsStateWithLifecycle()
+    val isGuestUser by viewModel.isGuestUser.collectAsStateWithLifecycle()
+    val isBanglaUi by viewModel.isBanglaUi.collectAsStateWithLifecycle()
     var screenState by remember { mutableStateOf(ScreenState.TABS) }
     var currentDestination by remember { mutableStateOf(MainDestination.LEARN) }
-
-    // Update Dialog popup if a new version is available
-    appUpdateInfo?.let { update ->
-        if (update.isUpdateAvailable) {
-            com.example.ui.components.UpdateAvailableDialog(
-                updateInfo = update,
-                viewModel = viewModel,
-                onDismiss = { viewModel.dismissUpdateDialog() }
-            )
-        }
-    }
+    var showAdminPinDialog by remember { mutableStateOf(false) }
 
     var isSplashVisible by rememberSaveable { mutableStateOf(true) }
 
@@ -116,13 +113,12 @@ fun MainAppContent(viewModel: TypingViewModel) {
                 isSplashVisible = false
             }
         )
-    } else if (currentUser == null) {
-        // If user is not logged in, enforce the onboarding login screen with full screen slider
-        // Once logged in (currentUser != null), the login screen is never shown again!
+    } else if (currentUser == null && !isGuestUser) {
+        // If user is not logged in or in guest mode, show onboarding screen
         OnboardingWelcomeScreen(
             viewModel = viewModel,
             onDismissOrContinue = {
-                // Triggered automatically when currentUser becomes non-null
+                viewModel.continueAsGuest()
             }
         )
     } else if (screenState == ScreenState.ACTIVE_SESSION) {
@@ -134,6 +130,13 @@ fun MainAppContent(viewModel: TypingViewModel) {
             onNavigateToScoreboard = {
                 screenState = ScreenState.TABS
                 currentDestination = MainDestination.LEADERBOARD
+            }
+        )
+    } else if (screenState == ScreenState.ADMIN_PANEL) {
+        AdminPanelScreen(
+            viewModel = viewModel,
+            onBack = {
+                screenState = ScreenState.TABS
             }
         )
     } else {
@@ -149,19 +152,21 @@ fun MainAppContent(viewModel: TypingViewModel) {
                 ) {
                     MainDestination.entries.forEach { destination ->
                         val isSelected = currentDestination == destination
+                        val navLabel = if (isBanglaUi) destination.titleBn else destination.titleEn
                         NavigationBarItem(
                             selected = isSelected,
                             onClick = { currentDestination = destination },
                             icon = {
                                 Icon(
                                     imageVector = destination.icon,
-                                    contentDescription = destination.titleEn
+                                    contentDescription = navLabel
                                 )
                             },
                             label = {
                                 Text(
-                                    text = destination.titleBn,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                    text = navLabel,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                    maxLines = 1
                                 )
                             },
                             colors = NavigationBarItemDefaults.colors(
@@ -216,10 +221,25 @@ fun MainAppContent(viewModel: TypingViewModel) {
                         PersonalReportScreen(viewModel = viewModel)
                     }
                     MainDestination.ACCOUNT -> {
-                        AccountScreen(viewModel = viewModel)
+                        AccountScreen(
+                            viewModel = viewModel,
+                            onOpenAdminEntry = { showAdminPinDialog = true }
+                        )
                     }
                 }
             }
+        }
+
+        if (showAdminPinDialog) {
+            AdminPinDialog(
+                viewModel = viewModel,
+                isBanglaUi = isBanglaUi,
+                onDismiss = { showAdminPinDialog = false },
+                onUnlocked = {
+                    showAdminPinDialog = false
+                    screenState = ScreenState.ADMIN_PANEL
+                }
+            )
         }
     }
 }

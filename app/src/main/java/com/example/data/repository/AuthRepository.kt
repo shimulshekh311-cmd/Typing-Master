@@ -146,29 +146,21 @@ class AuthRepository(
             }
         } catch (e: GetCredentialCancellationException) {
             Log.d(TAG, "Google Sign-In cancelled: ${e.message}")
-            Result.failure(Exception("গুগল সাইন-ইন বাতিল করা হয়েছে"))
+            Result.failure(Exception("Sign-in cancelled"))
         } catch (e: GetCredentialException) {
             Log.e(TAG, "CredentialManager error: ${e.type} - ${e.message}", e)
             val errorText = "${e.type} ${e.message ?: ""}"
-            val isCode10 = errorText.contains("DEVELOPER_ERROR", ignoreCase = true) ||
-                           errorText.contains("status code 10", ignoreCase = true) ||
-                           errorText.contains(": 10", ignoreCase = true) ||
-                           errorText.contains("[10]", ignoreCase = true)
+            val isNoAccount = errorText.contains("16") || errorText.contains("Cannot find a matching", ignoreCase = true)
+            val isNetwork = errorText.contains("network", ignoreCase = true)
             val msg = when {
-                isCode10 -> {
-                    val actualSha1 = getInstalledAppCertificateSha1(context)
-                    "গুগল সাইন-ইন কোড ১০ (SHA-1 কী অমিল):\nফোনটির APK-র SHA-1: $actualSha1\nঅফিশিয়াল কী: FD:24:36:11:6E:53:ED:05:2B:F2:0E:80:C3:7E:AF:F9:6A:F9:A7:B3"
-                }
-                errorText.contains("16") || errorText.contains("Cannot find a matching", ignoreCase = true) ->
-                    "ডিভাইসে কোনো সাইন-ইন যোগ্য গুগল একাউন্ট পাওয়া যায়নি। অনুগ্রহ করে ফোনে গুগল একাউন্ট যোগ করুন।"
-                errorText.contains("network", ignoreCase = true) ->
-                    "ইন্টারনেট সংযোগ সমস্যা। অনুগ্রহ করে আপনার নেটওয়ার্ক চেক করুন।"
-                else -> "গুগল সাইন-ইন ত্রুটি: ${e.localizedMessage ?: e.message ?: e.type}"
+                isNoAccount -> "No Google account found on this device. Please add a Google account or continue as Guest."
+                isNetwork -> "Network error. Please check your internet connection and try again."
+                else -> "Google Sign-In is unavailable on this device. You can continue as Guest."
             }
             Result.failure(Exception(msg))
         } catch (e: Throwable) {
             Log.e(TAG, "Unexpected error during Google Sign In: ${e.message}", e)
-            Result.failure(Exception(e.localizedMessage ?: e.message ?: "লগইন ব্যর্থ হয়েছে"))
+            Result.failure(Exception("Unable to sign in right now. You can continue as Guest."))
         }
     }
 

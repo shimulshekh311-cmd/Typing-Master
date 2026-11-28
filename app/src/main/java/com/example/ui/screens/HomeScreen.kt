@@ -87,14 +87,16 @@ fun HomeScreen(
     onNavigateToSpeedTest: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var selectedLanguage by remember { mutableStateOf(TypingLanguage.BANGLA) }
+    val isBanglaUi by viewModel.isBanglaUi.collectAsStateWithLifecycle()
+    val contentConfig by viewModel.contentConfig.collectAsStateWithLifecycle()
+    var selectedLanguage by remember {
+        mutableStateOf(if (isBanglaUi) TypingLanguage.BANGLA else TypingLanguage.ENGLISH)
+    }
     var showCommunityDialog by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
-    val lessons = if (selectedLanguage == TypingLanguage.BANGLA) {
-        LessonDataSource.banglaLessons
-    } else {
-        LessonDataSource.englishLessons
+    val lessons = remember(selectedLanguage, contentConfig) {
+        viewModel.getActiveLessons(selectedLanguage)
     }
 
     if (showCommunityDialog) {
@@ -112,7 +114,7 @@ fun HomeScreen(
                         modifier = Modifier.size(26.dp)
                     )
                     Text(
-                        text = "কমিউনিটি ও সাপোর্ট",
+                        text = if (isBanglaUi) "কমিউনিটি ও সাপোর্ট" else "Community & Updates",
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.titleMedium
                     )
@@ -121,7 +123,11 @@ fun HomeScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "টাইপিং মাস্টার সম্পূর্ণ ফ্রি এবং বিজ্ঞাপন সমর্থিত। আমাদের সোশ্যাল কমিউনিটিতে যুক্ত হয়ে আপডেট পান ও প্রতিযোগিতা করুন:",
+                        text = if (isBanglaUi) {
+                            "আমাদের অফিসিয়াল ফেসবুক পেজ ও কমিউনিটি গ্রুপে যুক্ত হয়ে নতুন আপডেট ও টিপস পান:"
+                        } else {
+                            "Join our official social community for typing tips, updates, and practice events:"
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -130,9 +136,11 @@ fun HomeScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
-                                context.startActivity(
-                                    Intent(Intent.ACTION_VIEW, Uri.parse("https://www.facebook.com/groups/712399671177659"))
-                                )
+                                try {
+                                    context.startActivity(
+                                        Intent(Intent.ACTION_VIEW, Uri.parse("https://www.facebook.com/groups/712399671177659"))
+                                    )
+                                } catch (_: Exception) {}
                             },
                         shape = RoundedCornerShape(10.dp),
                         color = IndigoPrimary.copy(alpha = 0.15f)
@@ -142,7 +150,11 @@ fun HomeScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("👥 টাইপিং কমিউনিটি গ্রুপ", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(
+                                text = if (isBanglaUi) "👥 টাইপিং কমিউনিটি গ্রুপ" else "Typing Community Group",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp
+                            )
                             Icon(Icons.Default.OpenInNew, contentDescription = null, tint = CyanAccent, modifier = Modifier.size(16.dp))
                         }
                     }
@@ -151,9 +163,11 @@ fun HomeScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
-                                context.startActivity(
-                                    Intent(Intent.ACTION_VIEW, Uri.parse("https://www.facebook.com/profile.php?id=61569426362539"))
-                                )
+                                try {
+                                    context.startActivity(
+                                        Intent(Intent.ACTION_VIEW, Uri.parse("https://www.facebook.com/brandifycreative311/"))
+                                    )
+                                } catch (_: Exception) {}
                             },
                         shape = RoundedCornerShape(10.dp),
                         color = VioletSecondary.copy(alpha = 0.15f)
@@ -163,36 +177,23 @@ fun HomeScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("🌐 অফিসিয়াল ফেসবুক পেজ", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(
+                                text = if (isBanglaUi) "🌐 অফিসিয়াল ফেসবুক পেজ" else "Official Facebook Page",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp
+                            )
                             Icon(Icons.Default.OpenInNew, contentDescription = null, tint = VioletSecondary, modifier = Modifier.size(16.dp))
-                        }
-                    }
-
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                context.startActivity(
-                                    Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/8801635586380"))
-                                )
-                            },
-                        shape = RoundedCornerShape(10.dp),
-                        color = EmeraldSuccess.copy(alpha = 0.15f)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text("💬 WhatsApp বিজনেস (01635586380)", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            Icon(Icons.Default.OpenInNew, contentDescription = null, tint = EmeraldSuccess, modifier = Modifier.size(16.dp))
                         }
                     }
                 }
             },
             confirmButton = {
                 TextButton(onClick = { showCommunityDialog = false }) {
-                    Text("বন্ধ করুন", color = CyanAccent, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = if (isBanglaUi) "বন্ধ করুন" else "Close",
+                        color = CyanAccent,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         )
@@ -214,39 +215,52 @@ fun HomeScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "টাইপিং মাস্টার (Typing Master)",
+                        text = if (isBanglaUi) "টাইপিং মাস্টার" else "Typing Master",
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.ExtraBold,
                         color = CyanAccent
                     )
                     Text(
-                        text = "১০০% ফ্রি বাংলা ও ইংরেজি টাইপিং প্ল্যাটফর্ম • বিজ্ঞাপন সমর্থিত",
+                        text = if (isBanglaUi) "বাংলা ও ইংরেজি টাইপিং অনুশীলন" else "English & Bangla Typing Practice",
                         style = MaterialTheme.typography.bodySmall,
                         color = EmeraldSuccess,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
 
-                IconButton(
-                    onClick = { showCommunityDialog = true },
-                    modifier = Modifier.testTag("community_hub_button")
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Groups,
-                        contentDescription = "Community Hub",
-                        tint = CyanAccent,
-                        modifier = Modifier.size(28.dp)
-                    )
+                    Surface(
+                        onClick = { viewModel.toggleUiLanguage() },
+                        shape = RoundedCornerShape(16.dp),
+                        color = CyanAccent.copy(alpha = 0.12f),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, CyanAccent.copy(alpha = 0.45f)),
+                        modifier = Modifier.testTag("home_ui_lang_toggle")
+                    ) {
+                        Text(
+                            text = if (isBanglaUi) "EN / বাংলা" else "EN / বাং",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = CyanAccent,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = { showCommunityDialog = true },
+                        modifier = Modifier.testTag("community_hub_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Groups,
+                            contentDescription = "Community Hub",
+                            tint = CyanAccent,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
                 }
             }
-        }
-
-        // Google AdMob / Sponsor Banner Component
-        item {
-            AdBannerView(
-                viewModel = viewModel,
-                onNavigateToSpeedTest = onNavigateToSpeedTest
-            )
         }
 
 
@@ -269,7 +283,7 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     LanguageTabButton(
-                        text = "বাংলা (Bengali)",
+                        text = if (isBanglaUi) "বাংলা (Bengali)" else "Bangla (বাংলা)",
                         isSelected = selectedLanguage == TypingLanguage.BANGLA,
                         onClick = {
                             selectedLanguage = TypingLanguage.BANGLA
@@ -280,7 +294,7 @@ fun HomeScreen(
                     )
 
                     LanguageTabButton(
-                        text = "English (ইংরেজি)",
+                        text = if (isBanglaUi) "English (ইংরেজি)" else "English",
                         isSelected = selectedLanguage == TypingLanguage.ENGLISH,
                         onClick = {
                             selectedLanguage = TypingLanguage.ENGLISH
@@ -333,12 +347,12 @@ fun HomeScreen(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
-                                text = "দ্রুত গতি পরীক্ষা (Speed Sprint)",
+                                text = if (isBanglaUi) "দ্রুত গতি পরীক্ষা (Speed Sprint)" else "Quick Speed Sprint",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "৩০ বা ৬০ সেকেন্ডে আপনার WPM ও নির্ভুলতা মাপুন",
+                                text = if (isBanglaUi) "৩০ বা ৬০ সেকেন্ডে আপনার WPM ও নির্ভুলতা মাপুন" else "Measure your typing WPM & accuracy",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -354,7 +368,13 @@ fun HomeScreen(
             }
         }
 
-
+        // Banner Ad placed cleanly below primary action cards
+        item {
+            AdBannerView(
+                viewModel = viewModel,
+                onNavigateToSpeedTest = onNavigateToSpeedTest
+            )
+        }
 
         // Structured Lessons Header
         item {
@@ -366,12 +386,16 @@ fun HomeScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (selectedLanguage == TypingLanguage.BANGLA) "বাংলা টাইপিং পাঠমালা (Lessons)" else "English Typing Lessons",
+                    text = if (isBanglaUi) {
+                        if (selectedLanguage == TypingLanguage.BANGLA) "বাংলা টাইপিং পাঠমালা" else "ইংরেজি টাইপিং পাঠমালা"
+                    } else {
+                        if (selectedLanguage == TypingLanguage.BANGLA) "Bangla Typing Lessons" else "English Typing Lessons"
+                    },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "${lessons.size} টি পাঠ",
+                    text = if (isBanglaUi) "${lessons.size} টি পাঠ" else "${lessons.size} Lessons",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -382,6 +406,7 @@ fun HomeScreen(
         items(lessons, key = { it.id }) { lesson ->
             LessonCardItem(
                 lesson = lesson,
+                isBanglaUi = isBanglaUi,
                 onStart = { onStartLesson(lesson) }
             )
         }
@@ -420,10 +445,12 @@ private fun LanguageTabButton(
 @Composable
 private fun LessonCardItem(
     lesson: Lesson,
+    isBanglaUi: Boolean,
     onStart: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isBangla = lesson.language == TypingLanguage.BANGLA
+    val isBanglaLesson = lesson.language == TypingLanguage.BANGLA
+    val showBanglaMeta = isBanglaUi || isBanglaLesson
     val diffColor = when (lesson.difficulty) {
         Difficulty.BEGINNER -> EmeraldSuccess
         Difficulty.INTERMEDIATE -> CyanAccent
@@ -451,7 +478,7 @@ private fun LessonCardItem(
                     color = diffColor.copy(alpha = 0.15f)
                 ) {
                     Text(
-                        text = if (isBangla) lesson.difficulty.labelBn else lesson.difficulty.labelEn,
+                        text = if (isBanglaUi) lesson.difficulty.labelBn else lesson.difficulty.labelEn,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                         style = MaterialTheme.typography.labelSmall,
                         color = diffColor,
@@ -464,7 +491,7 @@ private fun LessonCardItem(
                     color = IndigoPrimary.copy(alpha = 0.12f)
                 ) {
                     Text(
-                        text = "লক্ষ্য: ${lesson.targetWpm} WPM",
+                        text = if (isBanglaUi) "লক্ষ্য: ${lesson.targetWpm} WPM" else "Target: ${lesson.targetWpm} WPM",
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                         style = MaterialTheme.typography.labelSmall,
                         color = IndigoPrimary,
@@ -476,7 +503,7 @@ private fun LessonCardItem(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = if (isBangla) lesson.titleBn else lesson.title,
+                text = if (showBanglaMeta) lesson.titleBn else lesson.title,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -484,7 +511,7 @@ private fun LessonCardItem(
             Spacer(modifier = Modifier.height(4.dp))
 
             Text(
-                text = if (isBangla) lesson.descriptionBn else lesson.description,
+                text = if (showBanglaMeta) lesson.descriptionBn else lesson.description,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -515,7 +542,7 @@ private fun LessonCardItem(
                     .testTag("start_lesson_${lesson.id}"),
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isBangla) VioletSecondary else CyanAccent
+                    containerColor = if (isBanglaLesson) VioletSecondary else CyanAccent
                 )
             ) {
                 Icon(
@@ -525,7 +552,7 @@ private fun LessonCardItem(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = if (isBangla) "অনুশীলন শুরু করুন" else "Start Practice",
+                    text = if (isBanglaUi) "অনুশীলন শুরু করুন" else "Start Practice",
                     fontWeight = FontWeight.Bold,
                     color = Color.White
                 )

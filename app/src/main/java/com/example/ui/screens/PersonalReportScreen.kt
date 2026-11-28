@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteSweep
@@ -55,6 +55,7 @@ fun PersonalReportScreen(
     val allResults by viewModel.allResults.collectAsStateWithLifecycle()
     val filteredResults by viewModel.filteredResults.collectAsStateWithLifecycle()
     val currentFilter by viewModel.filterLanguage.collectAsStateWithLifecycle()
+    val isBanglaUi by viewModel.isBanglaUi.collectAsStateWithLifecycle()
 
     var showClearDialog by remember { mutableStateOf(false) }
 
@@ -82,13 +83,13 @@ fun PersonalReportScreen(
             ) {
                 Column {
                     Text(
-                        text = "ব্যক্তিগত রিপোর্ট",
+                        text = if (isBanglaUi) "ব্যক্তিগত রিপোর্ট" else "Personal Report",
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.ExtraBold,
                         color = CyanAccent
                     )
                     Text(
-                        text = "আপনার প্রতিটি টাইপিং টেস্টের ইতিহাস ও ফলাফল",
+                        text = if (isBanglaUi) "আপনার প্রতিটি টাইপিং টেস্টের ইতিহাস ও ফলাফল" else "Your typing test history & performance records",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -115,7 +116,8 @@ fun PersonalReportScreen(
                 peakWpmEn = peakWpmEn,
                 bestAccuracyEn = bestAccuracyEn,
                 peakWpmBn = peakWpmBn,
-                totalSessions = totalTests
+                totalSessions = totalTests,
+                isBanglaUi = isBanglaUi
             )
         }
 
@@ -138,7 +140,7 @@ fun PersonalReportScreen(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     FilterTabButton(
-                        text = "সব (${allResults.size})",
+                        text = if (isBanglaUi) "সব (${allResults.size})" else "All (${allResults.size})",
                         isSelected = currentFilter == "ALL",
                         onClick = { viewModel.setFilterLanguage("ALL") },
                         color = IndigoPrimary,
@@ -152,7 +154,7 @@ fun PersonalReportScreen(
                         modifier = Modifier.weight(1f)
                     )
                     FilterTabButton(
-                        text = "বাংলা (${banglaResults.size})",
+                        text = if (isBanglaUi) "বাংলা (${banglaResults.size})" else "Bangla (${banglaResults.size})",
                         isSelected = currentFilter == "BANGLA",
                         onClick = { viewModel.setFilterLanguage("BANGLA") },
                         color = VioletSecondary,
@@ -177,12 +179,12 @@ fun PersonalReportScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "টেস্ট হিস্ট্রি ও স্কোরসমূহ",
+                    text = if (isBanglaUi) "টেস্ট হিস্ট্রি ও স্কোরসমূহ" else "Test History & Scores",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "${filteredResults.size} টি রেকর্ড",
+                    text = if (isBanglaUi) "${filteredResults.size} টি রেকর্ড" else "${filteredResults.size} records",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -214,12 +216,16 @@ fun PersonalReportScreen(
                             modifier = Modifier.size(48.dp)
                         )
                         Text(
-                            text = "কোনো টেস্ট হিস্ট্রি পাওয়া যায়নি",
+                            text = if (isBanglaUi) "কোনো টেস্ট হিস্ট্রি পাওয়া যায়নি" else "No Test History Found",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "লেসন বা গতি পরীক্ষা সম্পন্ন করলে আপনার ফলাফল স্বয়ংক্রিয়ভাবে ক্লাউডে এবং এখানে সেভ হয়ে যাবে।",
+                            text = if (isBanglaUi) {
+                                "লেসন বা গতি পরীক্ষা সম্পন্ন করলে আপনার ফলাফল স্বয়ংক্রিয়ভাবে ক্লাউডে এবং এখানে সেভ হয়ে যাবে।"
+                            } else {
+                                "Complete a lesson or speed test to automatically save your results here."
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -228,9 +234,11 @@ fun PersonalReportScreen(
                 }
             }
         } else {
-            items(filteredResults, key = { it.id }) { result ->
+            itemsIndexed(filteredResults, key = { _, item -> item.id }) { index, result ->
                 TypingResultItemCard(
                     result = result,
+                    isBanglaUi = isBanglaUi,
+                    itemNumber = index + 1,
                     onDelete = { viewModel.deleteResult(result.id) }
                 )
             }
@@ -245,10 +253,16 @@ fun PersonalReportScreen(
         AlertDialog(
             onDismissRequest = { showClearDialog = false },
             title = {
-                Text(text = "টেস্ট হিস্ট্রি মুছবেন?")
+                Text(text = if (isBanglaUi) "টেস্ট হিস্ট্রি মুছবেন?" else "Clear Test History?")
             },
             text = {
-                Text("আপনি কি নিশ্চিত যে আপনার ডিভাইসের টেস্ট ইতিহাস মুছে ফেলতে চান?")
+                Text(
+                    if (isBanglaUi) {
+                        "আপনি কি নিশ্চিত যে আপনার ডিভাইসের টেস্ট ইতিহাস মুছে ফেলতে চান?"
+                    } else {
+                        "Are you sure you want to delete your local test history?"
+                    }
+                )
             },
             confirmButton = {
                 Button(
@@ -258,12 +272,12 @@ fun PersonalReportScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = RoseError)
                 ) {
-                    Text("হ্যাঁ, মুছুন", color = Color.White)
+                    Text(if (isBanglaUi) "হ্যাঁ, মুছুন" else "Delete", color = Color.White)
                 }
             },
             dismissButton = {
                 OutlinedButton(onClick = { showClearDialog = false }) {
-                    Text("বাতিল")
+                    Text(if (isBanglaUi) "বাতিল" else "Cancel")
                 }
             }
         )

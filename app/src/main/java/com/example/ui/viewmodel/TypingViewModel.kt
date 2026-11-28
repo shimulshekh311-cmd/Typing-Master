@@ -16,7 +16,6 @@ import com.example.data.model.TypingResult
 import com.example.data.repository.AdCreative
 import com.example.data.repository.AdManager
 import com.example.data.repository.AdStats
-import com.example.data.repository.PaymentMethod
 import com.example.data.repository.SubscriptionManager
 import com.example.data.repository.SubscriptionState
 import com.example.data.repository.TypingRepository
@@ -38,6 +37,7 @@ class TypingViewModel(application: Application) : AndroidViewModel(application) 
     private val repository: TypingRepository
     private val subscriptionManager = SubscriptionManager.getInstance(application)
     private val adManager = AdManager.getInstance(application)
+    private val adminConfigRepository = com.example.data.repository.AdminConfigRepository.getInstance(application)
     private val authRepository = com.example.data.repository.AuthRepository(application)
     private val leaderboardRepository = com.example.data.repository.LeaderboardRepository(application)
     private val userDataSyncRepository = com.example.data.repository.UserDataSyncRepository(application)
@@ -47,18 +47,34 @@ class TypingViewModel(application: Application) : AndroidViewModel(application) 
     val subscriptionState: StateFlow<SubscriptionState> = subscriptionManager.subscriptionState
     val adStats: StateFlow<AdStats> = adManager.adStats
     val currentBannerCreative: StateFlow<AdCreative> = adManager.currentBannerCreative
+    val adsConfig: StateFlow<com.example.data.model.RemoteAdsConfig> = adminConfigRepository.adsConfig
+    val contentConfig: StateFlow<com.example.data.model.RemoteContentConfig> = adminConfigRepository.contentConfig
+    val houseAdImpressions: StateFlow<Map<String, Int>> = adminConfigRepository.impressionCounts
+    val houseAdClicks: StateFlow<Map<String, Int>> = adminConfigRepository.clickCounts
+    val adminStatusMessage = MutableStateFlow<String?>(null)
+    val isAdminBusy = MutableStateFlow(false)
+
     val showSubscriptionDialog = MutableStateFlow(false)
     val showInterstitialAd = MutableStateFlow(false)
 
-    // In-App Update State
+    // Guest Mode for Fire OS & offline access
+    val isGuestUser = MutableStateFlow(false)
+
+    // App UI Language (defaults to English for non-Bengali locales, Bangla for Bengali locales)
+    val isBanglaUi = MutableStateFlow(Locale.getDefault().language == "bn")
+
+    fun toggleUiLanguage() {
+        isBanglaUi.value = !isBanglaUi.value
+    }
+
+    fun setBanglaUi(enabled: Boolean) {
+        isBanglaUi.value = enabled
+    }
+
+    // App Update Status
     val appUpdateInfo = MutableStateFlow<com.example.data.model.AppUpdateInfo?>(null)
     val isCheckingForUpdate = MutableStateFlow(false)
     val updateCheckStatusMessage = MutableStateFlow<String?>(null)
-    private val inAppUpdateDownloader = com.example.data.repository.InAppUpdateDownloader(application)
-    val updateDownloadState = MutableStateFlow<com.example.data.repository.UpdateDownloadState>(
-        com.example.data.repository.UpdateDownloadState.Idle
-    )
-    private var downloadJob: Job? = null
 
     // Firebase Auth State
     val currentUser: StateFlow<com.google.firebase.auth.FirebaseUser?> = authRepository.getAuthStateFlow().stateIn(
@@ -96,14 +112,17 @@ class TypingViewModel(application: Application) : AndroidViewModel(application) 
             authMessage.value = null
             val result = authRepository.signInWithGoogle(context)
             isSigningIn.value = false
+            val bn = isBanglaUi.value
             result.onSuccess { user ->
-                val name = user.displayName ?: "ব্যবহারকারী"
-                authMessage.value = "$name হিসেবে সফলভাবে লগইন হয়েছে!"
+                val name = user.displayName ?: if (bn) "ব্যবহারকারী" else "User"
+                authMessage.value = if (bn) "$name হিসেবে সফলভাবে লগইন হয়েছে!" else "Signed in as $name"
+                val toastText = if (bn) "স্বাগতম, $name! সফলভাবে লগইন হয়েছে।" else "Welcome, $name! Signed in successfully."
                 try {
-                    android.widget.Toast.makeText(context, "স্বাগতম, $name! সফলভাবে লগইন হয়েছে।", android.widget.Toast.LENGTH_SHORT).show()
+                    android.widget.Toast.makeText(context, toastText, android.widget.Toast.LENGTH_SHORT).show()
                 } catch (_: Throwable) {}
             }.onFailure { err ->
-                val errorMsg = err.localizedMessage ?: err.message ?: "লগইন সম্পন্ন হয়নি"
+                val fallback = if (bn) "লগইন সম্পন্ন হয়নি" else "Sign-in was not completed"
+                val errorMsg = err.localizedMessage ?: err.message ?: fallback
                 authMessage.value = errorMsg
                 try {
                     android.widget.Toast.makeText(context, errorMsg, android.widget.Toast.LENGTH_LONG).show()
@@ -115,7 +134,7 @@ class TypingViewModel(application: Application) : AndroidViewModel(application) 
     fun signOut() {
         viewModelScope.launch {
             authRepository.signOut()
-            authMessage.value = "লগআউট সম্পন্ন হয়েছে"
+            authMessage.value = if (isBanglaUi.value) "লগআউট সম্পন্ন হয়েছে" else "Signed out successfully"
             try {
                 repository.clearAll()
             } catch (_: Throwable) {}
@@ -177,21 +196,102 @@ class TypingViewModel(application: Application) : AndroidViewModel(application) 
         showInterstitialAd.value = false
     }
 
-    fun activateSubscription(
-        trxId: String,
-        senderPhone: String,
-        method: PaymentMethod
-    ): Pair<Boolean, String> {
-        val result = subscriptionManager.activateSubscriptionWithTrxId(trxId, senderPhone, method)
-        if (result.first) {
-            adManager.setAdFree(true)
-        }
-        return result
+    // --- House Ads & Dynamic Admin Config Helpers ---
+
+    fun shouldForceHouseAd(): Boolean = adminConfigRepository.shouldForceHouseAd()
+
+    fun pickHouseAd(placement: String): com.example.data.model.HouseAdItem? =
+        adminConfigRepository.pickHouseAd(placement)
+
+    fun recordHouseAdImpression(adId: String) = adminConfigRepository.recordHouseAdImpression(adId)
+
+    fun recordHouseAdClick(adId: String) = adminConfigRepository.recordHouseAdClick(adId)
+
+    fun isSafeAdUrl(url: String): Boolean = adminConfigRepository.isSafeHttpUrl(url)
+
+    fun getActiveLessons(language: TypingLanguage): List<Lesson> =
+        adminConfigRepository.getActiveLessons(language)
+
+    fun getActiveParagraphs(language: TypingLanguage): List<Pair<String, String>> =
+        adminConfigRepository.getActiveParagraphs(language)
+
+    fun getActiveSampleTemplates(language: TypingLanguage): List<com.example.data.model.DynamicSampleTemplate> =
+        adminConfigRepository.getActiveSampleTemplates(language)
+
+    fun hasAdminPinConfigured(): Boolean = adminConfigRepository.hasPinConfigured()
+
+    fun setupAdminPin(pin: String): Boolean = adminConfigRepository.setupPin(pin)
+
+    fun verifyAdminPin(pin: String): Boolean = adminConfigRepository.verifyPin(pin)
+
+    fun isVerifiedAdminUser(): Boolean = adminConfigRepository.isVerifiedAdminUser(currentUser.value)
+
+    fun clearAdminStatusMessage() {
+        adminStatusMessage.value = null
     }
 
-    fun parseSmsOrClipboard(text: String) = subscriptionManager.parseSmsOrText(text)
+    fun saveAdminAdsConfig(config: com.example.data.model.RemoteAdsConfig, publishCloud: Boolean) {
+        viewModelScope.launch {
+            isAdminBusy.value = true
+            val res = adminConfigRepository.saveAdsConfig(config, publishCloud)
+            isAdminBusy.value = false
+            adminStatusMessage.value = res.fold(
+                onSuccess = { published ->
+                    if (published) "Ads config saved locally & published to Cloud"
+                    else "Ads config saved locally (Sign in as Admin to publish globally)"
+                },
+                onFailure = { "Saved locally, cloud publish failed: ${it.message}" }
+            )
+        }
+    }
 
-    fun getPaymentRecords() = subscriptionManager.getPaymentRecords()
+    fun saveAdminContentConfig(config: com.example.data.model.RemoteContentConfig, publishCloud: Boolean) {
+        viewModelScope.launch {
+            isAdminBusy.value = true
+            val res = adminConfigRepository.saveContentConfig(config, publishCloud)
+            isAdminBusy.value = false
+            adminStatusMessage.value = res.fold(
+                onSuccess = { published ->
+                    if (published) "Content saved locally & published to Cloud"
+                    else "Content saved locally (Sign in as Admin to publish globally)"
+                },
+                onFailure = { "Saved locally, cloud publish failed: ${it.message}" }
+            )
+        }
+    }
+
+    fun syncAdminConfigFromCloud() {
+        viewModelScope.launch {
+            isAdminBusy.value = true
+            val res = adminConfigRepository.syncFromCloudNow()
+            isAdminBusy.value = false
+            adminStatusMessage.value = res.fold(
+                onSuccess = { "Synced latest ads & content from Cloud" },
+                onFailure = { "Cloud sync error: ${it.message}" }
+            )
+        }
+    }
+
+    fun resetAdminAdCounters() {
+        adminConfigRepository.resetAdCounters()
+        adminStatusMessage.value = "Ad impression & click counters reset"
+    }
+
+    fun resetAdminDefaults(publishCloud: Boolean) {
+        viewModelScope.launch {
+            isAdminBusy.value = true
+            val res = adminConfigRepository.resetAllToDefaults(publishCloud)
+            isAdminBusy.value = false
+            adminStatusMessage.value = res.fold(
+                onSuccess = { "Restored built-in default passages, lessons & ads" },
+                onFailure = { "Restored locally; cloud sync note: ${it.message}" }
+            )
+        }
+    }
+
+    fun continueAsGuest() {
+        isGuestUser.value = true
+    }
 
     init {
         val db = TypingDatabase.getDatabase(application)
@@ -205,13 +305,12 @@ class TypingViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
         }
-
-        // Check for updates on startup
-        checkForUpdate(isManual = false)
     }
 
     // App Navigation & Selected Language
-    private val _selectedLanguage = MutableStateFlow(TypingLanguage.BANGLA)
+    private val _selectedLanguage = MutableStateFlow(
+        if (Locale.getDefault().language == "bn") TypingLanguage.BANGLA else TypingLanguage.ENGLISH
+    )
     val selectedLanguage: StateFlow<TypingLanguage> = _selectedLanguage.asStateFlow()
 
     private val _selectedMode = MutableStateFlow(TypingMode.LESSON)
@@ -400,11 +499,7 @@ class TypingViewModel(application: Application) : AndroidViewModel(application) 
             targetScrollWpm.value = scrollWpm
         }
         val lang = _selectedLanguage.value
-        val paragraphs = if (lang == TypingLanguage.BANGLA) {
-            LessonDataSource.speedTestParagraphsBangla
-        } else {
-            LessonDataSource.speedTestParagraphsEnglish
-        }
+        val paragraphs = adminConfigRepository.getActiveParagraphs(lang)
         val chosen = if (chosenTitle != null && chosenTitle.isNotBlank() && chosenTitle != "RANDOM") {
             paragraphs.find { it.first == chosenTitle } ?: paragraphs.first()
         } else {
@@ -893,75 +988,5 @@ class TypingViewModel(application: Application) : AndroidViewModel(application) 
 
     fun dismissUpdateDialog() {
         appUpdateInfo.value = null
-        resetDownloadState()
-    }
-
-    fun startDownloadUpdate(url: String) {
-        downloadJob?.cancel()
-        downloadJob = viewModelScope.launch {
-            val targetUrl = url.ifBlank {
-                "https://github.com/shimulshekh311-cmd/Typing-Master/releases/latest/download/app-debug.apk"
-            }
-            inAppUpdateDownloader.downloadApk(targetUrl) { state ->
-                updateDownloadState.value = state
-            }
-        }
-    }
-
-    fun installDownloadedApk(context: android.content.Context) {
-        val state = updateDownloadState.value
-        val apkFile = when (state) {
-            is com.example.data.repository.UpdateDownloadState.ReadyToInstall -> state.apkFile
-            else -> inAppUpdateDownloader.getDestinationApkFile().takeIf { it.exists() }
-        }
-        if (apkFile != null && apkFile.exists()) {
-            inAppUpdateDownloader.installApk(apkFile)
-        } else {
-            android.widget.Toast.makeText(context, "ইনস্টলার ফাইল পাওয়া যায়নি, অনুগ্রহ করে পুনরায় ডাউনলোড করুন", android.widget.Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    fun resetDownloadState() {
-        downloadJob?.cancel()
-        updateDownloadState.value = com.example.data.repository.UpdateDownloadState.Idle
-    }
-
-    fun simulateUpdateDialogForTesting() {
-        val (currentCode, currentName) = getCurrentAppVersion()
-        resetDownloadState()
-        appUpdateInfo.value = com.example.data.model.AppUpdateInfo(
-            currentVersionCode = currentCode,
-            currentVersionName = currentName,
-            latestVersionCode = currentCode + 1,
-            latestVersionName = "Build #32",
-            updateUrl = "https://github.com/shimulshekh311-cmd/Typing-Master/releases/download/debug-apk-build-32/app-debug.apk",
-            releaseNotes = "১. নতুন ইন-অ্যাপ ডাউনলোড ও প্রগ্রেস বার\n২. ডাউনলোড শেষে এক ক্লিকে Install Now\n৩. নতুন স্পিড টেস্ট ড্যাশবোর্ড আপডেট",
-            isForceUpdate = false,
-            isUpdateAvailable = true
-        )
-    }
-
-    fun publishRemoteVersion(
-        latestCode: Long,
-        latestName: String,
-        updateUrl: String,
-        releaseNotes: String,
-        isForceUpdate: Boolean = false
-    ) {
-        viewModelScope.launch {
-            val success = updateRepository.setRemoteVersionConfig(
-                latestCode = latestCode,
-                latestName = latestName,
-                updateUrl = updateUrl,
-                releaseNotes = releaseNotes,
-                isForceUpdate = isForceUpdate
-            )
-            if (success) {
-                updateCheckStatusMessage.value = "ক্লাউডে নতুন ভার্সন $latestName সফলভাবে সেভ করা হয়েছে"
-                checkForUpdate(isManual = true)
-            } else {
-                updateCheckStatusMessage.value = "ভার্সন সেভ করা যায়নি। নেটওয়ার্ক চেক করুন।"
-            }
-        }
     }
 }

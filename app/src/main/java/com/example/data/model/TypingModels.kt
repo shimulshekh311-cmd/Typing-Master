@@ -41,18 +41,21 @@ data class Lesson(
 )
 
 enum class GovtJobPost(
+    val titleEn: String,
     val titleBn: String,
     val titleFullBn: String,
     val banglaRequiredWpm: Int,
     val englishRequiredWpm: Int
 ) {
     OFFICE_ASSISTANT(
+        titleEn = "Computer Typist",
         titleBn = "কম্পিউটার মুদ্রাক্ষরিক",
         titleFullBn = "অফিস সহকারী-কাম-কম্পিউটার মুদ্রাক্ষরিক",
         banglaRequiredWpm = 20,
         englishRequiredWpm = 20
     ),
     STENOGRAPHER(
+        titleEn = "Stenographer",
         titleBn = "সাঁটমুদ্রাক্ষরিক",
         titleFullBn = "সাঁটমুদ্রাক্ষরিক-কাম-কম্পিউটার অপারেটর",
         banglaRequiredWpm = 25,

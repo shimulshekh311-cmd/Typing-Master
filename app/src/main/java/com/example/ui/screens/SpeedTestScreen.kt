@@ -68,19 +68,23 @@ import com.example.ui.theme.VioletSecondary
 import com.example.ui.viewmodel.TypingViewModel
 
 enum class SpeedTestSourceMode(
-    val title: String,
+    val titleEn: String,
+    val titleBn: String,
     val icon: ImageVector
 ) {
     PARAGRAPH(
-        title = "অনুচ্ছেদ থেকে",
+        titleEn = "Paragraph",
+        titleBn = "অনুচ্ছেদ থেকে",
         icon = Icons.Default.Article
     ),
     PAPER(
-        title = "কাগজ দেখে",
+        titleEn = "Paper Copy",
+        titleBn = "কাগজ দেখে",
         icon = Icons.Default.Description
     ),
     CUSTOM(
-        title = "কাস্টম টেক্সট",
+        titleEn = "Custom Text",
+        titleBn = "কাস্টম টেক্সট",
         icon = Icons.Default.EditNote
     )
 }
@@ -91,8 +95,12 @@ fun SpeedTestScreen(
     onStartTest: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isBanglaUi by viewModel.isBanglaUi.collectAsStateWithLifecycle()
+    val contentConfig by viewModel.contentConfig.collectAsStateWithLifecycle()
     var selectedDuration by remember { mutableIntStateOf(120) }
-    var selectedLanguage by remember { mutableStateOf(TypingLanguage.BANGLA) }
+    var selectedLanguage by remember {
+        mutableStateOf(if (isBanglaUi) TypingLanguage.BANGLA else TypingLanguage.ENGLISH)
+    }
     val currentScrollWpm by viewModel.targetScrollWpm.collectAsStateWithLifecycle()
     var selectedScrollWpm by remember { mutableIntStateOf(if (currentScrollWpm in 0..40) currentScrollWpm else 0) }
     val currentJobPost by viewModel.selectedGovtJobPost.collectAsStateWithLifecycle()
@@ -104,39 +112,60 @@ fun SpeedTestScreen(
     var customTextTitle by remember { mutableStateOf("") }
     var customTextContent by remember { mutableStateOf("") }
 
-    val availableParagraphs = remember(selectedLanguage) {
-        if (selectedLanguage == TypingLanguage.BANGLA) {
-            LessonDataSource.speedTestParagraphsBangla
-        } else {
-            LessonDataSource.speedTestParagraphsEnglish
-        }
+    val availableParagraphs = remember(selectedLanguage, contentConfig) {
+        viewModel.getActiveParagraphs(selectedLanguage)
     }
 
-    var selectedPassageTitle by remember(selectedLanguage) {
-        mutableStateOf(availableParagraphs.first().first)
+    val sampleTemplates = remember(selectedLanguage, contentConfig) {
+        viewModel.getActiveSampleTemplates(selectedLanguage)
+    }
+
+    var selectedPassageTitle by remember(selectedLanguage, availableParagraphs) {
+        mutableStateOf(availableParagraphs.firstOrNull()?.first ?: "")
     }
     var isPassageDropdownExpanded by remember { mutableStateOf(false) }
 
     val activeParagraphPair = remember(selectedPassageTitle, availableParagraphs) {
-        availableParagraphs.find { it.first == selectedPassageTitle } ?: availableParagraphs.first()
+        availableParagraphs.find { it.first == selectedPassageTitle }
+            ?: availableParagraphs.firstOrNull()
+            ?: ("" to "")
     }
 
     // Duration options: 2 min, 5 min, 10 min
-    val durationOptions = listOf(
-        120 to "২ মিনিট",
-        300 to "৫ মিনিট",
-        600 to "১০ মিনিট"
-    )
+    val durationOptions = if (isBanglaUi) {
+        listOf(
+            120 to "২ মিনিট",
+            300 to "৫ মিনিট",
+            600 to "১০ মিনিট"
+        )
+    } else {
+        listOf(
+            120 to "2 Min",
+            300 to "5 Min",
+            600 to "10 Min"
+        )
+    }
 
-    // Scroll speed options: প্রথম অপশন টাইপিং অনুযায়ী, তারপর ২০ থেকে ৪০ WPM
-    val scrollSpeedOptions = listOf(
-        0 to "টাইপিং অনুযায়ী",
-        20 to "২০ WPM",
-        25 to "২৫ WPM",
-        30 to "৩০ WPM",
-        35 to "৩৫ WPM",
-        40 to "৪০ WPM"
-    )
+    // Scroll speed options
+    val scrollSpeedOptions = if (isBanglaUi) {
+        listOf(
+            0 to "টাইপিং অনুযায়ী",
+            20 to "২০ WPM",
+            25 to "২৫ WPM",
+            30 to "৩০ WPM",
+            35 to "৩৫ WPM",
+            40 to "৪০ WPM"
+        )
+    } else {
+        listOf(
+            0 to "Match Typing",
+            20 to "20 WPM",
+            25 to "25 WPM",
+            30 to "30 WPM",
+            35 to "35 WPM",
+            40 to "40 WPM"
+        )
+    }
 
     LazyColumn(
         modifier = modifier
@@ -152,7 +181,7 @@ fun SpeedTestScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "গতি পরীক্ষা",
+                    text = if (isBanglaUi) "গতি পরীক্ষা" else "Speed Test",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.ExtraBold,
                     color = CyanAccent
@@ -202,15 +231,13 @@ fun SpeedTestScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // বামপাশে লেখা থাকবে পদের নাম :
                         Text(
-                            text = "পদের নাম :",
+                            text = if (isBanglaUi) "পদের নাম :" else "Exam Role :",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
 
-                        // ডানপাশে ড্রপডাউন থেকে কম্পিউটার মুদ্রাক্ষরিক বা সাঁটমুদ্রাক্ষরিক সিলেক্ট করা যাবে
                         Box {
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
@@ -225,7 +252,7 @@ fun SpeedTestScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = currentJobPost.titleBn,
+                                        text = if (isBanglaUi) currentJobPost.titleBn else currentJobPost.titleEn,
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Bold,
                                         color = CyanAccent
@@ -250,12 +277,16 @@ fun SpeedTestScreen(
                                         text = {
                                             Column {
                                                 Text(
-                                                    text = post.titleBn,
+                                                    text = if (isBanglaUi) post.titleBn else post.titleEn,
                                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                                     color = if (isSelected) CyanAccent else MaterialTheme.colorScheme.onSurface
                                                 )
                                                 Text(
-                                                    text = "বাংলা: ${post.banglaRequiredWpm} WPM | ইংরেজি: ${post.englishRequiredWpm} WPM",
+                                                    text = if (isBanglaUi) {
+                                                        "বাংলা: ${post.banglaRequiredWpm} WPM | ইংরেজি: ${post.englishRequiredWpm} WPM"
+                                                    } else {
+                                                        "Bangla: ${post.banglaRequiredWpm} WPM | English: ${post.englishRequiredWpm} WPM"
+                                                    },
                                                     style = MaterialTheme.typography.bodySmall,
                                                     fontSize = 11.sp,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -288,7 +319,7 @@ fun SpeedTestScreen(
         // 1. Language Select
         item {
             Text(
-                text = "ভাষা নির্বাচন",
+                text = if (isBanglaUi) "ভাষা নির্বাচন" else "Typing Language",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -298,7 +329,7 @@ fun SpeedTestScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 LanguageChip(
-                    text = "বাংলা",
+                    text = if (isBanglaUi) "বাংলা" else "Bangla",
                     isSelected = selectedLanguage == TypingLanguage.BANGLA,
                     onClick = {
                         selectedLanguage = TypingLanguage.BANGLA
@@ -324,7 +355,7 @@ fun SpeedTestScreen(
         // 2. Pre-test mode selection: Paragraph, Paper copy, or Custom text
         item {
             Text(
-                text = "পরীক্ষার ধরন",
+                text = if (isBanglaUi) "পরীক্ষার ধরন" else "Test Source",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -336,6 +367,7 @@ fun SpeedTestScreen(
             ) {
                 SpeedTestSourceMode.values().forEach { mode ->
                     val isSelected = selectedSourceMode == mode
+                    val modeTitle = if (isBanglaUi) mode.titleBn else mode.titleEn
                     Surface(
                         modifier = Modifier
                             .weight(1f)
@@ -355,13 +387,13 @@ fun SpeedTestScreen(
                         ) {
                             Icon(
                                 imageVector = mode.icon,
-                                contentDescription = mode.title,
+                                contentDescription = modeTitle,
                                 tint = if (isSelected) CyanAccent else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(22.dp)
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = mode.title,
+                                text = modeTitle,
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                 color = if (isSelected) CyanAccent else MaterialTheme.colorScheme.onSurface,
@@ -374,14 +406,14 @@ fun SpeedTestScreen(
             }
         }
 
-        // 3. Selectable Chips for Duration Selection (Left: সময় নির্ধারণ :, Right: ২ মিনিট - ৫ মিনিট - ১০ মিনিট)
+        // 3. Selectable Chips for Duration Selection
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "সময় নির্ধারণ :",
+                    text = if (isBanglaUi) "সময় নির্ধারণ :" else "Duration :",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(end = 8.dp)
@@ -426,14 +458,14 @@ fun SpeedTestScreen(
             }
         }
 
-        // 4. Scrolling Target Speed (Single line: fixed "স্ক্রোলিং গতি :", followed by horizontally scrollable WPM options)
+        // 4. Scrolling Target Speed
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "স্ক্রোলিং গতি :",
+                    text = if (isBanglaUi) "স্ক্রোলিং গতি :" else "Scroll Speed :",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(end = 8.dp)
@@ -488,7 +520,7 @@ fun SpeedTestScreen(
                 // Passage Selection Card
                 item {
                     Text(
-                        text = "নমুনা অনুচ্ছেদ",
+                        text = if (isBanglaUi) "নমুনা অনুচ্ছেদ" else "Sample Passage",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -554,7 +586,7 @@ fun SpeedTestScreen(
                                     shape = RoundedCornerShape(8.dp)
                                 ) {
                                     Text(
-                                        text = "🎲 অন্য অনুচ্ছেদ নির্বাচন করুন",
+                                        text = if (isBanglaUi) "🎲 অন্য অনুচ্ছেদ নির্বাচন করুন" else "🎲 Pick Random Passage",
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Bold,
                                         color = CyanAccent,
@@ -606,7 +638,7 @@ fun SpeedTestScreen(
                 // Paragraph Preview Card
                 item {
                     Text(
-                        text = "অনুচ্ছেদ প্রিভিউ",
+                        text = if (isBanglaUi) "অনুচ্ছেদ প্রিভিউ" else "Passage Preview",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -668,7 +700,7 @@ fun SpeedTestScreen(
                             }
                             Spacer(modifier = Modifier.width(12.dp))
                             Text(
-                                text = "কাগজ দেখে টাইপিং মোড",
+                                text = if (isBanglaUi) "কাগজ দেখে টাইপিং মোড" else "Paper Copy Typing Mode",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = IndigoPrimary
@@ -690,17 +722,52 @@ fun SpeedTestScreen(
                     ) {
                         Column(modifier = Modifier.padding(14.dp)) {
                             Text(
-                                text = "কাস্টম টেক্সট",
+                                text = if (isBanglaUi) "কাস্টম টেক্সট" else "Custom Text",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = CyanAccent
                             )
+                            if (sampleTemplates.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = if (isBanglaUi) "নমুনা লেখা (ট্যাপ করে লোড করুন):" else "Sample Templates (tap to load):",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    sampleTemplates.forEach { tmpl ->
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = CyanAccent.copy(alpha = 0.14f),
+                                            border = BorderStroke(1.dp, CyanAccent.copy(alpha = 0.4f)),
+                                            modifier = Modifier.clickable {
+                                                customTextTitle = tmpl.title
+                                                customTextContent = tmpl.content
+                                            }
+                                        ) {
+                                            Text(
+                                                text = tmpl.title,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = CyanAccent,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                             Spacer(modifier = Modifier.height(10.dp))
                             OutlinedTextField(
                                 value = customTextTitle,
                                 onValueChange = { customTextTitle = it },
-                                label = { Text("শিরোনাম (ঐচ্ছিক)") },
-                                placeholder = { Text("আমার অনুচ্ছেদ") },
+                                label = { Text(if (isBanglaUi) "শিরোনাম (ঐচ্ছিক)" else "Title (Optional)") },
+                                placeholder = { Text(if (isBanglaUi) "আমার অনুচ্ছেদ" else "My Custom Passage") },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("custom_test_title_input"),
@@ -710,8 +777,8 @@ fun SpeedTestScreen(
                             OutlinedTextField(
                                 value = customTextContent,
                                 onValueChange = { customTextContent = it },
-                                label = { Text("পরীক্ষার টেক্সট লিখুন বা পেস্ট করুন *") },
-                                placeholder = { Text("এখানে টেক্সট লিখুন...") },
+                                label = { Text(if (isBanglaUi) "পরীক্ষার টেক্সট লিখুন বা পেস্ট করুন *" else "Enter or paste text for the test *") },
+                                placeholder = { Text(if (isBanglaUi) "এখানে টেক্সট লিখুন..." else "Type or paste text here...") },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(120.dp)
@@ -724,14 +791,17 @@ fun SpeedTestScreen(
             }
         }
 
-        // 5. Pre-Exam Target & 5% Fail Threshold Summary Card (সরকারি নিয়োগবিধি গেজেট ২০২৪)
+        // 5. Pre-Exam Target & 5% Fail Threshold Summary Card
         item {
             val reqWpm = currentJobPost.getRequiredWpm(selectedLanguage)
             val durationMinutes = selectedDuration / 60
             val durationSecsRem = selectedDuration % 60
-            val durationText = if (durationSecsRem > 0) "${durationMinutes} মিনিট ${durationSecsRem} সেকেন্ড" else "${durationMinutes} মিনিট"
+            val durationText = if (isBanglaUi) {
+                if (durationSecsRem > 0) "${durationMinutes} মিনিট ${durationSecsRem} সেকেন্ড" else "${durationMinutes} মিনিট"
+            } else {
+                if (durationSecsRem > 0) "${durationMinutes}m ${durationSecsRem}s" else "${durationMinutes} min"
+            }
             val requiredWords = kotlin.math.round(reqWpm * (selectedDuration / 60f)).toInt()
-            // ২০২৪ সালের নিয়োগবিধির গেজেট অনুযায়ী ৫% বা তার বেশি ভুল হলে ফেল
             val failThresholdWords = kotlin.math.ceil(requiredWords * 0.05).toInt()
             val maxAllowedErrors = (failThresholdWords - 1).coerceAtLeast(0)
 
@@ -771,7 +841,11 @@ fun SpeedTestScreen(
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "পরীক্ষার পূর্বশর্ত ও লক্ষ্যমাত্রা (${currentJobPost.titleBn})",
+                            text = if (isBanglaUi) {
+                                "পরীক্ষার পূর্বশর্ত ও লক্ষ্যমাত্রা (${currentJobPost.titleBn})"
+                            } else {
+                                "Exam Target & Passing Criteria (${currentJobPost.titleEn})"
+                            },
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -780,14 +854,11 @@ fun SpeedTestScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // Two distinct highlight columns/cards:
-                    // 1) কতগুলো শব্দ লিখতে হবে
-                    // 2) কতগুলো ভুল হলে ফেল হবে
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        // Card 1: শব্দ সংখ্যা
+                        // Card 1: Required words
                         Surface(
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(12.dp),
@@ -807,7 +878,7 @@ fun SpeedTestScreen(
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
-                                        text = "লেখতে হবে",
+                                        text = if (isBanglaUi) "লেখতে হবে" else "Required Words",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         fontWeight = FontWeight.Medium
@@ -815,14 +886,18 @@ fun SpeedTestScreen(
                                 }
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = "$requiredWords টি শব্দ",
+                                    text = if (isBanglaUi) "$requiredWords টি শব্দ" else "$requiredWords words",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = CyanAccent
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = "${reqWpm} WPM গতিতে ($durationText)",
+                                    text = if (isBanglaUi) {
+                                        "${reqWpm} WPM গতিতে ($durationText)"
+                                    } else {
+                                        "At ${reqWpm} WPM ($durationText)"
+                                    },
                                     style = MaterialTheme.typography.labelSmall,
                                     fontSize = 10.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -830,7 +905,7 @@ fun SpeedTestScreen(
                             }
                         }
 
-                        // Card 2: ভুল হলে ফেল
+                        // Card 2: Error threshold
                         Surface(
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(12.dp),
@@ -850,7 +925,7 @@ fun SpeedTestScreen(
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
-                                        text = "ভুল হলে ফেল",
+                                        text = if (isBanglaUi) "ভুল হলে ফেল" else "Fail Limit (5%)",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = RoseError,
                                         fontWeight = FontWeight.Bold
@@ -858,14 +933,14 @@ fun SpeedTestScreen(
                                 }
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = "$failThresholdWords টি শব্দ",
+                                    text = if (isBanglaUi) "$failThresholdWords টি শব্দ" else "$failThresholdWords+ errors",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = RoseError
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = "বা তার বেশি ভুল হলে ফেল",
+                                    text = if (isBanglaUi) "বা তার বেশি ভুল হলে ফেল" else "Errors at or above limit fail",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontSize = 10.sp,
                                     color = RoseError.copy(alpha = 0.9f)
@@ -876,7 +951,7 @@ fun SpeedTestScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // 5% error rule note (২০২৪ গেজেট)
+                    // 5% error rule note
                     Surface(
                         shape = RoundedCornerShape(8.dp),
                         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
@@ -888,7 +963,11 @@ fun SpeedTestScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "⚖️ ২০২৪ গেজেট ৫% ভুলের বিধি: পাস করতে গতি ন্যূনতম ${reqWpm} WPM এবং ভুল শব্দ ৫% এর কম (সর্বোচ্চ ${maxAllowedErrors}টি) হতে হবে।",
+                                text = if (isBanglaUi) {
+                                    "⚖️ ২০২৪ গেজেট ৫% ভুলের বিধি: পাস করতে গতি ন্যূনতম ${reqWpm} WPM এবং ভুল শব্দ ৫% এর কম (সর্বোচ্চ ${maxAllowedErrors}টি) হতে হবে।"
+                                } else {
+                                    "⚖️ 5% Error Rule: Minimum ${reqWpm} WPM and fewer than 5% error words (max $maxAllowedErrors) required to pass."
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Normal,
@@ -964,7 +1043,11 @@ fun SpeedTestScreen(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "পরীক্ষা শুরু করুন (${selectedDuration / 60} মিনিট)",
+                    text = if (isBanglaUi) {
+                        "পরীক্ষা শুরু করুন (${selectedDuration / 60} মিনিট)"
+                    } else {
+                        "Start Test (${selectedDuration / 60} Min)"
+                    },
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimary

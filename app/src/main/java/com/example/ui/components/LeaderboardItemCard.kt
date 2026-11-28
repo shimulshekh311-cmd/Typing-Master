@@ -49,6 +49,7 @@ fun LeaderboardItemCard(
     rank: Int,
     entry: LeaderboardEntry,
     isCurrentUser: Boolean,
+    isBanglaUi: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val rankColor = when (rank) {
@@ -170,7 +171,7 @@ fun LeaderboardItemCard(
                             color = CyanAccent.copy(alpha = 0.2f)
                         ) {
                             Text(
-                                text = "আপনি",
+                                text = if (isBanglaUi) "আপনি" else "You",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = CyanAccent,
                                 fontWeight = FontWeight.Bold,
@@ -193,7 +194,7 @@ fun LeaderboardItemCard(
                         color = if (isBangla) VioletSecondary.copy(alpha = 0.15f) else CyanAccent.copy(alpha = 0.15f)
                     ) {
                         Text(
-                            text = if (isBangla) "বাংলা" else "English",
+                            text = if (isBangla) (if (isBanglaUi) "বাংলা" else "Bangla") else "English",
                             style = MaterialTheme.typography.labelSmall,
                             color = if (isBangla) VioletSecondary else CyanAccent,
                             fontWeight = FontWeight.SemiBold,
@@ -203,7 +204,7 @@ fun LeaderboardItemCard(
 
                     // Accuracy badge
                     Text(
-                        text = "${entry.highestAccuracy}% নির্ভুলতা",
+                        text = if (isBanglaUi) "${entry.highestAccuracy}% নির্ভুলতা" else "${entry.highestAccuracy}% Accuracy",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -234,7 +235,7 @@ fun LeaderboardItemCard(
                     )
                 }
                 Text(
-                    text = "সর্বোচ্চ গতি",
+                    text = if (isBanglaUi) "সর্বোচ্চ গতি" else "Peak Speed",
                     fontSize = 10.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

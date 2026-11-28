@@ -178,14 +178,6 @@ class AdManager private constructor(context: Context) {
                 category = "অফিসিয়াল পেজ"
             ),
             AdCreative(
-                id = "wa_biz",
-                headline = "💬 WhatsApp বিজনেস সাপোর্ট",
-                description = "সরাসরি অ্যাডমিনের সাথে যোগাযোগ বা ফিডব্যাক দিতে WhatsApp করুন।",
-                actionText = "মেসেজ দিন (01635586380)",
-                targetUrl = "https://wa.me/8801635586380",
-                category = "সরাসরি সাপোর্ট"
-            ),
-            AdCreative(
                 id = "pro_typing",
                 headline = "⚡ সরকারি চাকরি টাইপিং স্পিড টেস্ট",
                 description = "বিজয় লেআউটে নির্ভুল টাইপিং প্র্যাকটিস করে গতি ৪০+ WPM করুন।",

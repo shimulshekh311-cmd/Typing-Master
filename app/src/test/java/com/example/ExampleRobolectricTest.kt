@@ -18,7 +18,7 @@ class ExampleRobolectricTest {
   fun `read string from context`() {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val appName = context.getString(R.string.app_name)
-    assertEquals("Typing Master", appName)
+    assertEquals("Bangla Typing Master", appName)
   }
 
   @Test
@@ -45,74 +45,67 @@ class ExampleRobolectricTest {
   }
 
   @Test
-  fun `verify subscription manager starts with 7-day trial active and can access app`() {
+  fun `verify subscription manager grants free unlocked access`() {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val manager = com.example.data.repository.SubscriptionManager.getInstance(context)
-    manager.resetForTesting()
     val state = manager.subscriptionState.value
 
-    assertTrue("Trial should be active on fresh install", state.isTrialActive)
-    assertTrue("Remaining trial days should be between 1 and 7", state.trialDaysLeft in 1..7)
-    assertTrue("User can access app during trial", manager.canAccessApp())
+    assertTrue("App should be unlocked and subscribed", state.isSubscribed)
+    assertTrue("User can always access practice", manager.canAccessApp())
   }
 
   @Test
-  fun `verify subscription manager activation with trxId works correctly`() {
+  fun `verify admin pin hashing and safe url validation`() {
     val context = ApplicationProvider.getApplicationContext<Context>()
-    val manager = com.example.data.repository.SubscriptionManager.getInstance(context)
-    manager.resetForTesting()
+    val repo = com.example.data.repository.AdminConfigRepository.getInstance(context)
 
-    // Invalid phone
-    val failPhone = manager.activateSubscriptionWithTrxId("TRX123456", "01712", com.example.data.repository.PaymentMethod.BKASH)
-    assertEquals(false, failPhone.first)
+    assertTrue(repo.setupPin("4590"))
+    assertTrue(repo.hasPinConfigured())
+    assertTrue(repo.verifyPin("4590"))
+    assertEquals(false, repo.verifyPin("1234"))
 
-    // Invalid trxId
-    val failTrx = manager.activateSubscriptionWithTrxId("123", "01712345678", com.example.data.repository.PaymentMethod.BKASH)
-    assertEquals(false, failTrx.first)
-
-    // Valid activation
-    val success = manager.activateSubscriptionWithTrxId("BL99ABC123", "01984251178", com.example.data.repository.PaymentMethod.BKASH)
-    assertEquals(true, success.first)
-
-    val updatedState = manager.subscriptionState.value
-    assertTrue("Should now be subscribed", updatedState.isSubscribed)
-    assertEquals("BL99ABC123", updatedState.activeTrxId)
-
-    // Prevent duplicate reuse of same TrxId
-    val duplicate = manager.activateSubscriptionWithTrxId("BL99ABC123", "01984251178", com.example.data.repository.PaymentMethod.BKASH)
-    assertEquals(false, duplicate.first)
-
-    // Verify payment record was saved
-    val records = manager.getPaymentRecords()
-    assertTrue(records.isNotEmpty())
-    assertEquals("BL99ABC123", records[0].trxId)
-    assertEquals(com.example.data.repository.PaymentStatus.APPROVED, records[0].status)
+    assertTrue(repo.isSafeHttpUrl("https://play.google.com/store/apps"))
+    assertTrue(repo.isSafeHttpUrl("http://example.com"))
+    assertEquals(false, repo.isSafeHttpUrl("javascript:alert(1)"))
+    assertEquals(false, repo.isSafeHttpUrl("file:///etc/passwd"))
   }
 
   @Test
-  fun `verify sms parser extracts trxId and phone from bkash sms`() {
+  fun `verify house ad impression cap and placement filtering`() {
     val context = ApplicationProvider.getApplicationContext<Context>()
-    val manager = com.example.data.repository.SubscriptionManager.getInstance(context)
+    val repo = com.example.data.repository.AdminConfigRepository.getInstance(context)
+    repo.resetAdCounters()
 
-    val bkashSms = "You have received Tk 45.00 from 01712345678. Fee Tk 0.00. Balance Tk 105.00. TrxID BL83K9M2P1 at 23/10/2026 12:30"
-    val result = manager.parseSmsOrText(bkashSms)
+    val ad = com.example.data.model.HouseAdItem(
+      id = "test_ad_1",
+      title = "Brandify App",
+      targetUrl = "https://brandify.example.com",
+      placement = "BANNER",
+      weightPercent = 100,
+      maxImpressions = 2,
+      isActive = true
+    )
 
-    assertTrue(result.isRecognized)
-    assertEquals("BL83K9M2P1", result.trxId)
-    assertEquals("01712345678", result.phone)
-  }
+    kotlinx.coroutines.runBlocking {
+      repo.saveAdsConfig(
+        com.example.data.model.RemoteAdsConfig(
+          adMobEnabled = true,
+          houseAdsFallbackEnabled = true,
+          houseAds = listOf(ad)
+        ),
+        publishCloud = false
+      )
+    }
 
-  @Test
-  fun `verify sms parser extracts txnId from nagad sms`() {
-    val context = ApplicationProvider.getApplicationContext<Context>()
-    val manager = com.example.data.repository.SubscriptionManager.getInstance(context)
+    // Matches BANNER placement, not POPUP-only when BANNER requested
+    assertEquals("test_ad_1", repo.pickHouseAd("BANNER")?.id)
+    assertEquals(null, repo.pickHouseAd("POPUP"))
 
-    val nagadSms = "Send Money Tk 45.00 to 01984251178 successful. TxnId: 72K9M1PQ. Balance: 120.00. Ref: Fee."
-    val result = manager.parseSmsOrText(nagadSms)
-
-    assertTrue(result.isRecognized)
-    assertEquals("72K9M1PQ", result.trxId)
-    assertEquals(com.example.data.repository.PaymentMethod.NAGAD, result.method)
+    // Respects maxImpressions = 2
+    repo.recordHouseAdImpression("test_ad_1")
+    repo.recordHouseAdImpression("test_ad_1")
+    assertEquals(null, repo.pickHouseAd("BANNER"))
+    repo.resetAdCounters()
   }
 
   @Test

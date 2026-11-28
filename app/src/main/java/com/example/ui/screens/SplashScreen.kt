@@ -238,6 +238,7 @@ fun SplashScreen(
             Spacer(modifier = Modifier.height(28.dp))
 
             // App Name & Subtitle
+            val isBnLocale = java.util.Locale.getDefault().language == "bn"
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
@@ -245,10 +246,10 @@ fun SplashScreen(
                     .padding(horizontal = 16.dp)
             ) {
                 Text(
-                    text = "টাইপিং মাস্টার",
+                    text = if (isBnLocale) "টাইপিং মাস্টার" else "Bangla Typing Master",
                     style = MaterialTheme.typography.headlineLarge,
                     fontWeight = FontWeight.ExtraBold,
-                    fontSize = 34.sp,
+                    fontSize = if (isBnLocale) 34.sp else 28.sp,
                     color = Color.White,
                     letterSpacing = 1.sp
                 )
@@ -256,7 +257,7 @@ fun SplashScreen(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
-                    text = "বাংলা ও ইংরেজি টাইপিং ও গতি পরীক্ষা",
+                    text = if (isBnLocale) "বাংলা ও ইংরেজি টাইপিং ও গতি পরীক্ষা" else "English & Bangla Typing Practice",
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium,
                     fontSize = 15.sp,
@@ -301,7 +302,7 @@ fun SplashScreen(
                 .alpha(textAlpha.value)
         ) {
             Text(
-                text = "Brandify Creative • v1.0",
+                text = "Brandify Creative • v${com.example.BuildConfig.VERSION_NAME}",
                 style = MaterialTheme.typography.labelSmall,
                 color = Color.White.copy(alpha = 0.6f),
                 fontWeight = FontWeight.SemiBold,

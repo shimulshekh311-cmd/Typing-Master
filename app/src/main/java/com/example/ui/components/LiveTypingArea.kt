@@ -115,9 +115,10 @@ fun LiveTypingDisplay(
     incorrectWordsCount: Int = 0,
     liveErrorRatePercent: Float = 0f,
     isLiveFailingGovtRule: Boolean = false,
-    jobPostName: String = "কম্পিউটার মুদ্রাক্ষরিক",
+    jobPostName: String = "Computer Typist",
     requiredWpm: Int = 20,
-    requiredWordsQuota: Int = 0
+    requiredWordsQuota: Int = 0,
+    isBanglaUi: Boolean = false
 ) {
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -127,8 +128,8 @@ fun LiveTypingDisplay(
     val typedScrollState = rememberScrollState()
     val isBanglaBijoy = language == TypingLanguage.BANGLA && inputLayoutMode == InputLayoutMode.BIJOY
 
-    // Soft keyboard state (hidden by default for clean external keyboard typing practice)
-    var isSoftKeyboardVisible by remember { mutableStateOf(false) }
+    // Soft keyboard enabled by default for English so phone users can type immediately; toggleable for all modes
+    var isSoftKeyboardVisible by remember(language) { mutableStateOf(language == TypingLanguage.ENGLISH) }
 
     LaunchedEffect(isSoftKeyboardVisible) {
         if (!isSoftKeyboardVisible) {
@@ -146,7 +147,9 @@ fun LiveTypingDisplay(
         try {
             focusRequester.requestFocus()
         } catch (_: Exception) {}
-        keyboardController?.hide()
+        if (!isSoftKeyboardVisible) {
+            keyboardController?.hide()
+        }
     }
 
     // Target Words and Current Word Index
@@ -286,7 +289,11 @@ fun LiveTypingDisplay(
             )
 
             HudStatBadge(
-                label = if (isPaperMode) "Typed Chars" else "সঠিক/ভুল শব্দ",
+                label = if (isPaperMode) {
+                    if (isBanglaUi) "অক্ষর" else "Typed Chars"
+                } else {
+                    if (isBanglaUi) "সঠিক/ভুল শব্দ" else "OK / Errors"
+                },
                 value = if (isPaperMode) "${userInput.length}" else "$correctWordsCount / $incorrectWordsCount",
                 icon = if (isPaperMode) Icons.Default.Article else Icons.Default.Spellcheck,
                 tint = if (isPaperMode) CyanAccent else (if (isLiveFailingGovtRule) RoseError else (if (incorrectWordsCount > 0) AmberWarning else EmeraldSuccess)),
@@ -318,7 +325,11 @@ fun LiveTypingDisplay(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "⌨️ কিবোর্ডের যেকোনো বাটনে চাপ দিলে সময় গণনা শুরু হবে",
+                        text = if (isBanglaUi) {
+                            "⌨️ কিবোর্ডের যেকোনো বাটনে চাপ দিলে সময় গণনা শুরু হবে"
+                        } else {
+                            "⌨️ Timer starts automatically on your first keystroke"
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = AmberWarning
@@ -327,7 +338,7 @@ fun LiveTypingDisplay(
             }
         }
 
-        // Realtime 5% Error Rule Alert Banner (২০২৪ গেজেট বিধি)
+        // Realtime 5% Error Rule Alert Banner
         AnimatedVisibility(visible = isLiveFailingGovtRule) {
             val maxAllowedErrors = if (requiredWordsQuota > 0) requiredWordsQuota * 0.05f else 2f
             Surface(
@@ -350,7 +361,11 @@ fun LiveTypingDisplay(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "⚠️ ভুলের সংখ্যা ৫% সীমা অতিক্রম করেছে (ভুল: ${incorrectWordsCount}টি, কোটা: ${requiredWordsQuota}টি শব্দের ৫% বা ${String.format(Locale.US, "%.1f", maxAllowedErrors)}টি) — ফেল!",
+                        text = if (isBanglaUi) {
+                            "⚠️ ভুলের সংখ্যা ৫% সীমা অতিক্রম করেছে (ভুল: ${incorrectWordsCount}টি, কোটা: ${requiredWordsQuota}টি শব্দের ৫% বা ${String.format(Locale.US, "%.1f", maxAllowedErrors)}টি) — ফেল!"
+                        } else {
+                            "⚠️ Errors exceeded 5% limit (${incorrectWordsCount} errors, max ${String.format(Locale.US, "%.1f", maxAllowedErrors)})"
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = RoseError
@@ -511,19 +526,32 @@ fun LiveTypingDisplay(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "কাগজ দেখে টাইপিং বক্স (ফুলস্ক্রিন)",
+                                text = if (isBanglaUi) "কাগজ দেখে টাইপিং বক্স" else "Paper Copy Typing Box",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = CyanAccent
                             )
                         }
 
-                        Text(
-                            text = if (isSoftKeyboardVisible) "📱 মোবাইল কিবোর্ড সক্রিয়" else "⌨️ এক্সটার্নাল কিবোর্ড মোড",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Surface(
+                            onClick = { isSoftKeyboardVisible = !isSoftKeyboardVisible },
+                            shape = RoundedCornerShape(8.dp),
+                            color = CyanAccent.copy(alpha = 0.12f),
+                            border = BorderStroke(1.dp, CyanAccent.copy(alpha = 0.4f))
+                        ) {
+                            Text(
+                                text = if (isSoftKeyboardVisible) {
+                                    if (isBanglaUi) "📱 মোবাইল কিবোর্ড চালু" else "📱 Mobile KB"
+                                } else {
+                                    if (isBanglaUi) "⌨️ এক্সটার্নাল মোড" else "⌨️ External KB"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                fontSize = 11.sp,
+                                color = CyanAccent,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
                     }
 
                     // Multi-line auto-scrolling content
@@ -559,7 +587,11 @@ fun LiveTypingDisplay(
                                     Box(modifier = Modifier.fillMaxWidth()) {
                                         if (userInput.isEmpty()) {
                                             Text(
-                                                text = "📄 বাইরে রাখা প্রশ্ন বা কাগজ দেখে এখানে সরাসরি টাইপ করুন...\n(সম্পূর্ণ স্ক্রিন লেখার বক্স, কিবোর্ড থেকে টাইপ করুন, Enter চাপলে নতুন লাইনে যাবে)",
+                                                text = if (isBanglaUi) {
+                                                    "📄 বাইরে রাখা প্রশ্ন বা কাগজ দেখে এখানে সরাসরি টাইপ করুন..."
+                                                } else {
+                                                    "📄 Type directly here while reading from your paper..."
+                                                },
                                                 style = MaterialTheme.typography.bodyLarge,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                                                 lineHeight = 30.sp
@@ -583,7 +615,11 @@ fun LiveTypingDisplay(
                             ) {
                                 if (userInput.isEmpty()) {
                                     Text(
-                                        text = "📄 বাইরে রাখা প্রশ্ন বা কাগজ দেখে এক্সটার্নাল কিবোর্ড দিয়ে লিখুন...\n(কিবোর্ড থেকে সরাসরি টাইপ করুন, Enter চাপলে নতুন লাইনে যাবে)",
+                                        text = if (isBanglaUi) {
+                                            "📄 এক্সটার্নাল কিবোর্ড দিয়ে লিখুন (অথবা উপরে মোবাইল কিবোর্ড চালু করুন)..."
+                                        } else {
+                                            "📄 Type using external keyboard (or tap Mobile KB above)..."
+                                        },
                                         style = MaterialTheme.typography.bodyLarge,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                                         lineHeight = 30.sp
@@ -648,13 +684,13 @@ fun LiveTypingDisplay(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "নমুনা অনুচ্ছেদ (বামপাশে)",
+                                text = if (isBanglaUi) "নমুনা অনুচ্ছেদ" else "Sample Passage",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = "শব্দ: ${currentWordIndex + 1}/${targetWords.size}",
+                                text = if (isBanglaUi) "শব্দ: ${currentWordIndex + 1}/${targetWords.size}" else "Word: ${currentWordIndex + 1}/${targetWords.size}",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontSize = 10.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -685,7 +721,7 @@ fun LiveTypingDisplay(
                     }
                 }
 
-                // RIGHT 50%: লেখার বক্স (Typing Box)
+                // RIGHT 50%: Typing Box
                 Card(
                     modifier = Modifier
                         .weight(1f)
@@ -721,17 +757,29 @@ fun LiveTypingDisplay(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "আপনার লেখার বক্স (ডানপাশে)",
+                                text = if (isBanglaUi) "আপনার লেখার বক্স" else "Your Typing Box",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = if (isBanglaBijoy) IndigoPrimary else CyanAccent
                             )
-                            Text(
-                                text = if (isSoftKeyboardVisible) "📱 সফট কিবোর্ড" else "⌨️ এক্সটার্নাল কিবোর্ড",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontSize = 10.sp,
-                                color = EmeraldSuccess
-                            )
+                            Surface(
+                                onClick = { isSoftKeyboardVisible = !isSoftKeyboardVisible },
+                                shape = RoundedCornerShape(6.dp),
+                                color = EmeraldSuccess.copy(alpha = 0.12f)
+                            ) {
+                                Text(
+                                    text = if (isSoftKeyboardVisible) {
+                                        if (isBanglaUi) "📱 মোবাইল কিবোর্ড" else "📱 Mobile KB"
+                                    } else {
+                                        if (isBanglaUi) "⌨️ এক্সটার্নাল" else "⌨️ External"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontSize = 10.sp,
+                                    color = EmeraldSuccess,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
                         }
 
                         Box(
@@ -767,7 +815,11 @@ fun LiveTypingDisplay(
                                         Box(modifier = Modifier.fillMaxWidth()) {
                                             if (userInput.isEmpty()) {
                                                 Text(
-                                                    text = if (isBanglaBijoy) "কিবোর্ড দিয়ে লিখুন (J=ক, Shift+J=খ)..." else "টাইপিং শুরু করুন...",
+                                                    text = if (isBanglaBijoy) {
+                                                        if (isBanglaUi) "কিবোর্ড দিয়ে লিখুন (J=ক, Shift+J=খ)..." else "Start typing here..."
+                                                    } else {
+                                                        if (isBanglaUi) "টাইপিং শুরু করুন..." else "Tap & start typing..."
+                                                    },
                                                     fontSize = sharedFontSize,
                                                     lineHeight = sharedLineHeight,
                                                     letterSpacing = sharedLetterSpacing,
@@ -793,7 +845,11 @@ fun LiveTypingDisplay(
                                 ) {
                                     if (userInput.isEmpty()) {
                                         Text(
-                                            text = if (isBanglaBijoy) "এক্সটার্নাল কিবোর্ড দিয়ে লিখুন (J=ক, Shift+J=খ)..." else "টাইপিং শুরু করুন...",
+                                            text = if (isBanglaBijoy) {
+                                                if (isBanglaUi) "এক্সটার্নাল কিবোর্ড দিয়ে লিখুন (J=ক, Shift+J=খ)..." else "Type with external keyboard or tap Mobile KB..."
+                                            } else {
+                                                if (isBanglaUi) "টাইপিং শুরু করুন..." else "Start typing..."
+                                            },
                                             fontSize = sharedFontSize,
                                             lineHeight = sharedLineHeight,
                                             letterSpacing = sharedLetterSpacing,
@@ -853,13 +909,13 @@ fun LiveTypingDisplay(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "নমুনা অনুচ্ছেদ",
+                            text = if (isBanglaUi) "নমুনা অনুচ্ছেদ" else "Sample Passage",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = "শব্দ: ${currentWordIndex + 1}/${targetWords.size}",
+                            text = if (isBanglaUi) "শব্দ: ${currentWordIndex + 1}/${targetWords.size}" else "Word: ${currentWordIndex + 1}/${targetWords.size}",
                             style = MaterialTheme.typography.labelSmall,
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -928,17 +984,29 @@ fun LiveTypingDisplay(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "আপনার লেখার বক্স",
+                            text = if (isBanglaUi) "আপনার লেখার বক্স" else "Your Typing Box",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = if (isBanglaBijoy) IndigoPrimary else CyanAccent
                         )
-                        Text(
-                            text = if (isSoftKeyboardVisible) "📱 সফট কিবোর্ড সক্রিয়" else "⌨️ এক্সটার্নাল কিবোর্ড মোড",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontSize = 11.sp,
-                            color = EmeraldSuccess
-                        )
+                        Surface(
+                            onClick = { isSoftKeyboardVisible = !isSoftKeyboardVisible },
+                            shape = RoundedCornerShape(6.dp),
+                            color = EmeraldSuccess.copy(alpha = 0.12f)
+                        ) {
+                            Text(
+                                text = if (isSoftKeyboardVisible) {
+                                    if (isBanglaUi) "📱 মোবাইল কিবোর্ড সক্রিয়" else "📱 Mobile KB ON"
+                                } else {
+                                    if (isBanglaUi) "⌨️ এক্সটার্নাল মোড (ট্যাপ করে বদলান)" else "⌨️ External KB (Tap for Mobile)"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                fontSize = 11.sp,
+                                color = EmeraldSuccess,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
                     }
 
                     Box(
@@ -974,7 +1042,11 @@ fun LiveTypingDisplay(
                                     Box(modifier = Modifier.fillMaxWidth()) {
                                         if (userInput.isEmpty()) {
                                             Text(
-                                                text = if (isBanglaBijoy) "কিবোর্ড থেকে সরাসরি টাইপ করুন (J=ক, Shift+J=খ)..." else "টাইপিং শুরু করুন...",
+                                                text = if (isBanglaBijoy) {
+                                                    if (isBanglaUi) "কিবোর্ড থেকে সরাসরি টাইপ করুন (J=ক, Shift+J=খ)..." else "Start typing here..."
+                                                } else {
+                                                    if (isBanglaUi) "টাইপিং শুরু করুন..." else "Tap & start typing..."
+                                                },
                                                 fontSize = sharedFontSize,
                                                 lineHeight = sharedLineHeight,
                                                 letterSpacing = sharedLetterSpacing,
@@ -1000,7 +1072,11 @@ fun LiveTypingDisplay(
                             ) {
                                 if (userInput.isEmpty()) {
                                     Text(
-                                        text = if (isBanglaBijoy) "এক্সটার্নাল কিবোর্ড থেকে সরাসরি টাইপ করুন (J=ক, Shift+J=খ)..." else "টাইপিং শুরু করুন...",
+                                        text = if (isBanglaBijoy) {
+                                            if (isBanglaUi) "এক্সটার্নাল কিবোর্ড থেকে লিখুন (অথবা উপরে মোবাইল কিবোর্ড চালু করুন)..." else "Type with external keyboard or tap Mobile KB above..."
+                                        } else {
+                                            if (isBanglaUi) "টাইপিং শুরু করুন..." else "Start typing..."
+                                        },
                                         fontSize = sharedFontSize,
                                         lineHeight = sharedLineHeight,
                                         letterSpacing = sharedLetterSpacing,

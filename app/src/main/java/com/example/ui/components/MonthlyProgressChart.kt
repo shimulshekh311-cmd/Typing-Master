@@ -61,6 +61,7 @@ import java.util.Locale
 @Composable
 fun MonthlySpeedChart(
     dailyStats: List<MonthlyDayStat>,
+    isBanglaUi: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     var selectedDay by remember { mutableStateOf<MonthlyDayStat?>(null) }
@@ -105,12 +106,12 @@ fun MonthlySpeedChart(
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Text(
-                            text = "গতি বৃদ্ধির চার্ট (Speed Progression)",
+                            text = if (isBanglaUi) "গতি বৃদ্ধির চার্ট (Speed Progression)" else "Speed Progression",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "দিনভিত্তিক গড় ও সর্বোচ্চ WPM গ্রাফ",
+                            text = if (isBanglaUi) "দিনভিত্তিক গড় ও সর্বোচ্চ WPM গ্রাফ" else "Daily average & peak WPM trend",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -123,7 +124,11 @@ fun MonthlySpeedChart(
                         color = IndigoPrimary.copy(alpha = 0.15f)
                     ) {
                         Text(
-                            text = "গড়: ${String.format(Locale.US, "%.1f", avgWpm)} WPM",
+                            text = if (isBanglaUi) {
+                                "গড়: ${String.format(Locale.US, "%.1f", avgWpm)} WPM"
+                            } else {
+                                "Avg: ${String.format(Locale.US, "%.1f", avgWpm)} WPM"
+                            },
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                             style = MaterialTheme.typography.labelMedium,
                             color = IndigoPrimary,
@@ -153,25 +158,25 @@ fun MonthlySpeedChart(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "তারিখ: ${day.dayOfMonth} তারিখ",
+                                text = if (isBanglaUi) "তারিখ: ${day.dayOfMonth} তারিখ" else "Day ${day.dayOfMonth}",
                                 fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.bodyMedium
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Text(
-                                    text = "গড়: ${String.format(Locale.US, "%.1f", day.avgWpm)} WPM",
+                                    text = if (isBanglaUi) "গড়: ${String.format(Locale.US, "%.1f", day.avgWpm)} WPM" else "Avg: ${String.format(Locale.US, "%.1f", day.avgWpm)}",
                                     color = CyanAccent,
                                     fontWeight = FontWeight.Bold,
                                     style = MaterialTheme.typography.bodySmall
                                 )
                                 Text(
-                                    text = "শীর্ষ: ${day.peakWpm} WPM",
+                                    text = if (isBanglaUi) "শীর্ষ: ${day.peakWpm} WPM" else "Peak: ${day.peakWpm}",
                                     color = IndigoPrimary,
                                     fontWeight = FontWeight.Bold,
                                     style = MaterialTheme.typography.bodySmall
                                 )
                                 Text(
-                                    text = "সেশন: ${day.sessionCount}",
+                                    text = if (isBanglaUi) "সেশন: ${day.sessionCount}" else "Tests: ${day.sessionCount}",
                                     style = MaterialTheme.typography.bodySmall
                                 )
                             }
@@ -320,6 +325,7 @@ fun MonthlySpeedChart(
 @Composable
 fun MonthlyAccuracyChart(
     dailyStats: List<MonthlyDayStat>,
+    isBanglaUi: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val activeDays = dailyStats.filter { it.sessionCount > 0 }
@@ -359,12 +365,12 @@ fun MonthlyAccuracyChart(
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Text(
-                            text = "নির্ভুলতা অগ্রগতি (Accuracy Trend)",
+                            text = if (isBanglaUi) "নির্ভুলতা অগ্রগতি (Accuracy Trend)" else "Accuracy Trend",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "শতকরা নির্ভুল টাইপিংয়ের ধারাবাহিকতা (%)",
+                            text = if (isBanglaUi) "শতকরা নির্ভুল টাইপিংয়ের ধারাবাহিকতা (%)" else "Daily typing accuracy percentage (%)",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -456,12 +462,12 @@ fun MonthlyAccuracyChart(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "লক্ষ্যমাত্রা: ৯০%+",
+                    text = if (isBanglaUi) "লক্ষ্যমাত্রা: ৯০%+" else "Target: 90%+",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "সর্বোচ্চ নির্ভুলতা: ১০০%",
+                    text = if (isBanglaUi) "সর্বোচ্চ নির্ভুলতা: ১০০%" else "Max Accuracy: 100%",
                     style = MaterialTheme.typography.labelSmall,
                     color = EmeraldSuccess,
                     fontWeight = FontWeight.Bold
@@ -474,6 +480,7 @@ fun MonthlyAccuracyChart(
 @Composable
 fun MonthlySummaryCards(
     summary: MonthlyReportSummary,
+    isBanglaUi: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -482,8 +489,8 @@ fun MonthlySummaryCards(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             MetricCard(
-                title = "গড় গতি",
-                subTitle = "Average Speed",
+                title = if (isBanglaUi) "গড় গতি" else "Average Speed",
+                subTitle = if (isBanglaUi) "Average Speed" else "Monthly WPM",
                 value = "${String.format(Locale.US, "%.1f", summary.averageWpm)}",
                 unit = "WPM",
                 color = CyanAccent,
@@ -491,8 +498,8 @@ fun MonthlySummaryCards(
                 modifier = Modifier.weight(1f)
             )
             MetricCard(
-                title = "শীর্ষ গতি",
-                subTitle = "Peak Speed",
+                title = if (isBanglaUi) "শীর্ষ গতি" else "Peak Speed",
+                subTitle = if (isBanglaUi) "Peak Speed" else "Best WPM",
                 value = "${summary.highestWpm}",
                 unit = "WPM",
                 color = IndigoPrimary,
@@ -508,8 +515,8 @@ fun MonthlySummaryCards(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             MetricCard(
-                title = "গড় নির্ভুলতা",
-                subTitle = "Accuracy Avg",
+                title = if (isBanglaUi) "গড় নির্ভুলতা" else "Avg Accuracy",
+                subTitle = if (isBanglaUi) "Accuracy Avg" else "Precision",
                 value = "${String.format(Locale.US, "%.1f", summary.averageAccuracy)}",
                 unit = "%",
                 color = EmeraldSuccess,
@@ -517,10 +524,10 @@ fun MonthlySummaryCards(
                 modifier = Modifier.weight(1f)
             )
             MetricCard(
-                title = "মোট পরীক্ষা",
-                subTitle = "Completed Tests",
+                title = if (isBanglaUi) "মোট পরীক্ষা" else "Total Tests",
+                subTitle = if (isBanglaUi) "Completed Tests" else "Completed",
                 value = "${summary.totalSessions}",
-                unit = "বার",
+                unit = if (isBanglaUi) "বার" else "tests",
                 color = VioletSecondary,
                 icon = Icons.Default.Star,
                 modifier = Modifier.weight(1f)

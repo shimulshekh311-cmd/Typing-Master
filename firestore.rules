@@ -63,9 +63,15 @@ service cloud.firestore {
       allow read, write: if isOwner(userId);
     }
 
+    function isAdmin() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email == 'dreamfamily3120@gmail.com';
+    }
+
     match /app_config/{configId} {
-      allow read: if true;
-      allow write: if isSignedIn();
+      allow read: if configId in ['ads_config', 'content_config'] || isAdmin();
+      allow write: if isAdmin();
     }
   }
 }

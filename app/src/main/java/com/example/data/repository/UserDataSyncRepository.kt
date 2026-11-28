@@ -42,7 +42,10 @@ class UserDataSyncRepository(private val context: Context) {
                 "incorrectWords" to result.incorrectWords,
                 "errorRatePercent" to result.errorRatePercent.toDouble(),
                 "isPassedGovtRule" to result.isPassedGovtRule,
-                "failureReason" to result.failureReason
+                "failureReason" to result.failureReason,
+                "jobPost" to result.jobPost,
+                "requiredWpm" to result.requiredWpm,
+                "requiredWordsQuota" to result.requiredWordsQuota
             )
             db.collection(COLLECTION_USERS)
                 .document(userId)
@@ -88,6 +91,9 @@ class UserDataSyncRepository(private val context: Context) {
                             ?: (doc.getLong("errorRatePercent")?.toFloat() ?: 0f)
                         val isPassedGovtRule = doc.getBoolean("isPassedGovtRule") ?: false
                         val failureReason = doc.getString("failureReason") ?: ""
+                        val jobPost = doc.getString("jobPost") ?: "কম্পিউটার মুদ্রাক্ষরিক"
+                        val requiredWpm = doc.getLong("requiredWpm")?.toInt() ?: 20
+                        val requiredWordsQuota = doc.getLong("requiredWordsQuota")?.toInt() ?: 0
 
                         TypingResult(
                             id = 0,
@@ -106,7 +112,10 @@ class UserDataSyncRepository(private val context: Context) {
                             incorrectWords = incorrectWords,
                             errorRatePercent = errorRatePercent,
                             isPassedGovtRule = isPassedGovtRule,
-                            failureReason = failureReason
+                            failureReason = failureReason,
+                            jobPost = jobPost,
+                            requiredWpm = requiredWpm,
+                            requiredWordsQuota = requiredWordsQuota
                         )
                     } catch (_: Throwable) {
                         null

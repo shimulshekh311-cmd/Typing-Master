@@ -50,6 +50,8 @@ import java.util.Locale
 @Composable
 fun TypingResultItemCard(
     result: TypingResult,
+    isBanglaUi: Boolean = false,
+    itemNumber: Int? = null,
     onDelete: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -71,6 +73,26 @@ fun TypingResultItemCard(
     val dateFormat = SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault())
     val dateString = dateFormat.format(Date(result.timestamp))
 
+    val displayJobPost = if (isBanglaUi) {
+        result.jobPost.ifBlank { "কম্পিউটার মুদ্রাক্ষরিক" }
+    } else {
+        when {
+            result.jobPost.contains("সাঁট") -> "Stenographer"
+            result.jobPost.contains("কম্পিউটার") || result.jobPost.isBlank() -> "Computer Typist"
+            else -> result.jobPost
+        }
+    }
+
+    val subjectLabel = if (isEnglish) "English" else (if (isBanglaUi) "বাংলা" else "Bangla")
+    val errPctStr = String.format(Locale.US, "%.1f", result.errorRatePercent)
+    val passFailLabel = if (result.isPassedGovtRule) {
+        if (isBanglaUi) "পাশ ($errPctStr%)" else "PASS ($errPctStr%)"
+    } else {
+        if (isBanglaUi) "ফেল ($errPctStr%)" else "FAIL ($errPctStr%)"
+    }
+    val passFailColor = if (result.isPassedGovtRule) EmeraldSuccess else RoseError
+    val line1Title = if (itemNumber != null) "#$itemNumber • ${result.title}" else result.title
+
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -81,209 +103,201 @@ fun TypingResultItemCard(
         ),
         border = CardDefaults.outlinedCardBorder()
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            // Rank Badge
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(rankColor.copy(alpha = 0.15f))
-                    .border(1.5.dp, rankColor, CircleShape),
-                contentAlignment = Alignment.Center
+            // LINE 1: Passage Number & Title on one single line (+ Delete icon)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = rank,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Black,
-                    color = rankColor
+                    text = line1Title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                if (onDelete != null) {
+                    IconButton(
+                        onClick = onDelete,
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = "Delete Result",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
+
+            // LINE 2: Job Post (পদ), Subject (ভাষা), Pass(%) or Fail(%)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = CyanAccent.copy(alpha = 0.12f),
+                    modifier = Modifier.weight(1f, fill = false)
+                ) {
+                    Text(
+                        text = displayJobPost,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = CyanAccent,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = if (isEnglish) IndigoPrimary.copy(alpha = 0.14f) else VioletSecondary.copy(alpha = 0.14f)
+                ) {
+                    Text(
+                        text = subjectLabel,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isEnglish) IndigoPrimary else VioletSecondary,
+                        maxLines = 1
+                    )
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = passFailColor.copy(alpha = 0.15f)
+                ) {
+                    Text(
+                        text = passFailLabel,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = passFailColor,
+                        maxLines = 1
+                    )
+                }
+            }
+
+            // LINE 3: WPM Speed, Accuracy, and Duration
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Speed,
+                        contentDescription = "Speed",
+                        tint = CyanAccent,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(modifier = Modifier.width(3.dp))
+                    Text(
+                        text = "${result.wpm} WPM",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = CyanAccent,
+                        maxLines = 1
+                    )
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.CheckCircle,
+                        contentDescription = "Accuracy",
+                        tint = EmeraldSuccess,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(modifier = Modifier.width(3.dp))
+                    Text(
+                        text = "${String.format(Locale.US, "%.1f", result.accuracy)}%",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = EmeraldSuccess,
+                        maxLines = 1
+                    )
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Timer,
+                        contentDescription = "Time",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(modifier = Modifier.width(3.dp))
+                    Text(
+                        text = "${result.durationSeconds}s",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+            }
+
+            // LINE 4: Keystrokes (words) & Errors (words + %)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (isBanglaUi) {
+                        "কী-স্ট্রোক: ${result.totalCharsTyped} (${result.totalCharsTyped / 5} শব্দ)"
+                    } else {
+                        "Keystrokes: ${result.totalCharsTyped} (${result.totalCharsTyped / 5} words)"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+                Text(
+                    text = if (isBanglaUi) {
+                        "ভুল: ${result.incorrectWords} শব্দ ($errPctStr%)"
+                    } else {
+                        "Errors: ${result.incorrectWords} words ($errPctStr%)"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = if (result.errorRatePercent >= 5.0f) RoseError else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
                 )
             }
 
-            Spacer(modifier = Modifier.width(12.dp))
-
-            // Main details
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = result.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1
-                    )
-
-                    // Language & Govt Status Tags
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (result.isPassedGovtRule) {
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = EmeraldSuccess.copy(alpha = 0.15f)
-                            ) {
-                                Text(
-                                    text = "পাস (উত্তীর্ণ)",
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = EmeraldSuccess
-                                )
-                            }
-                        } else {
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = RoseError.copy(alpha = 0.15f)
-                            ) {
-                                Text(
-                                    text = "ফেল (${String.format(Locale.US, "%.1f", result.errorRatePercent)}% ভুল)",
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = RoseError
-                                )
-                            }
-                        }
-
-                        if (result.jobPost.isNotBlank()) {
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = CyanAccent.copy(alpha = 0.12f)
-                            ) {
-                                Text(
-                                    text = result.jobPost,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = CyanAccent
-                                )
-                            }
-                        }
-
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = if (isEnglish) CyanAccent.copy(alpha = 0.15f) else VioletSecondary.copy(alpha = 0.15f)
-                        ) {
-                            Text(
-                                text = if (isEnglish) "English" else "বাংলা",
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isEnglish) CyanAccent else VioletSecondary
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // WPM
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.Speed,
-                            contentDescription = "Speed",
-                            tint = CyanAccent,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(modifier = Modifier.width(3.dp))
-                        Text(
-                            text = "${result.wpm} WPM",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = CyanAccent
-                        )
-                    }
-
-                    // Accuracy (Highlighted)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.CheckCircle,
-                            contentDescription = "Accuracy",
-                            tint = EmeraldSuccess,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(modifier = Modifier.width(3.dp))
-                        Text(
-                            text = "${String.format(Locale.US, "%.1f", result.accuracy)}%",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = EmeraldSuccess
-                        )
-                    }
-
-                    // Duration
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.Timer,
-                            contentDescription = "Time",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(modifier = Modifier.width(3.dp))
-                        Text(
-                            text = "${result.durationSeconds}s",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(3.dp))
-
-                // Keystrokes & Error rate details
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        text = "কী-স্ট্রোক: ${result.totalCharsTyped} (${result.totalCharsTyped / 5} শব্দ)",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (result.incorrectWords > 0 || result.errorRatePercent > 0f) {
-                        Text(
-                            text = "ভুল: ${result.incorrectWords} শব্দ (${String.format(Locale.US, "%.1f", result.errorRatePercent)}%)",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = if (result.errorRatePercent > 5.0f) RoseError else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(2.dp))
-
+            // LINE 5: Date/Time + Rank + Target WPM
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
                     text = dateString,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                    maxLines = 1
                 )
-            }
-
-            if (onDelete != null) {
-                IconButton(
-                    onClick = onDelete,
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Delete,
-                        contentDescription = "Delete Result",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
+                Text(
+                    text = if (isBanglaUi) {
+                        "র‍্যাংক $rank • লক্ষ্য ${result.requiredWpm} WPM"
+                    } else {
+                        "Rank $rank • Target ${result.requiredWpm} WPM"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = rankColor,
+                    maxLines = 1
+                )
             }
         }
     }
@@ -295,6 +309,7 @@ fun ScoreboardSummaryHero(
     bestAccuracyEn: Float,
     peakWpmBn: Int,
     totalSessions: Int,
+    isBanglaUi: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -331,12 +346,12 @@ fun ScoreboardSummaryHero(
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Text(
-                            text = "সর্বকালের সেরা রেকর্ড",
+                            text = if (isBanglaUi) "সর্বকালের সেরা রেকর্ড" else "Personal Best Records",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "All-Time Best Personal Records",
+                            text = if (isBanglaUi) "All-Time Best Personal Records" else "All-time speed & accuracy summary",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -348,7 +363,7 @@ fun ScoreboardSummaryHero(
                     color = IndigoPrimary.copy(alpha = 0.15f)
                 ) {
                     Text(
-                        text = "মোট $totalSessions টি পরীক্ষা",
+                        text = if (isBanglaUi) "মোট $totalSessions টি পরীক্ষা" else "$totalSessions Tests",
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
@@ -365,16 +380,16 @@ fun ScoreboardSummaryHero(
             ) {
                 // English Best WPM
                 StatPill(
-                    title = "ইংরেজি সেরা গতি",
+                    title = if (isBanglaUi) "ইংরেজি সেরা গতি" else "English Peak",
                     value = "$peakWpmEn",
                     unit = "WPM",
                     color = CyanAccent,
                     modifier = Modifier.weight(1f)
                 )
 
-                // English Best Accuracy (Specifically highlighted!)
+                // English Best Accuracy
                 StatPill(
-                    title = "ইংরেজি নির্ভুলতা",
+                    title = if (isBanglaUi) "ইংরেজি নির্ভুলতা" else "English Accuracy",
                     value = "${String.format(Locale.US, "%.1f", bestAccuracyEn)}",
                     unit = "%",
                     color = EmeraldSuccess,
@@ -383,7 +398,7 @@ fun ScoreboardSummaryHero(
 
                 // Bangla Best WPM
                 StatPill(
-                    title = "বাংলা সেরা গতি",
+                    title = if (isBanglaUi) "বাংলা সেরা গতি" else "Bangla Peak",
                     value = "$peakWpmBn",
                     unit = "WPM",
                     color = VioletSecondary,

@@ -64,6 +64,7 @@ fun ScoreboardScreen(
     val isSigningIn by viewModel.isSigningIn.collectAsStateWithLifecycle()
     val leaderboardEntries by viewModel.leaderboardEntries.collectAsStateWithLifecycle()
     val leaderboardFilter by viewModel.leaderboardFilter.collectAsStateWithLifecycle()
+    val isBanglaUi by viewModel.isBanglaUi.collectAsStateWithLifecycle()
 
     LazyColumn(
         modifier = modifier
@@ -81,13 +82,13 @@ fun ScoreboardScreen(
             ) {
                 Column {
                     Text(
-                        text = "অনলাইন লিডারবোর্ড",
+                        text = if (isBanglaUi) "অনলাইন লিডারবোর্ড" else "Online Leaderboard",
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.ExtraBold,
                         color = CyanAccent
                     )
                     Text(
-                        text = "শীর্ষ টাইপিস্টদের জাতীয় গ্লোবাল র‍্যাংকিং",
+                        text = if (isBanglaUi) "শীর্ষ টাইপিস্টদের গ্লোবাল র‍্যাংকিং" else "Global top typists ranking",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -129,14 +130,14 @@ fun ScoreboardScreen(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     FilterTabButton(
-                        text = "সব ভাষা",
+                        text = if (isBanglaUi) "সব ভাষা" else "All",
                         isSelected = leaderboardFilter == "ALL",
                         onClick = { viewModel.setLeaderboardFilter("ALL") },
                         color = IndigoPrimary,
                         modifier = Modifier.weight(1f)
                     )
                     FilterTabButton(
-                        text = "বাংলা",
+                        text = if (isBanglaUi) "বাংলা" else "Bangla",
                         isSelected = leaderboardFilter == "BANGLA",
                         onClick = { viewModel.setLeaderboardFilter("BANGLA") },
                         color = VioletSecondary,
@@ -186,13 +187,17 @@ fun ScoreboardScreen(
                             modifier = Modifier.size(44.dp)
                         )
                         Text(
-                            text = "গুগল সাইন-ইন আবশ্যক",
+                            text = if (isBanglaUi) "গুগল সাইন-ইন আবশ্যক" else "Google Sign-In Required",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "অন্যান্য ব্যবহারকারীরা সর্বোচ্চ কত গতি রেকর্ড করেছে তা দেখতে এবং আপনার নিজের রেকর্ড যুক্ত করতে ফোনের গুগল একাউন্ট দিয়ে লগইন করুন।",
+                            text = if (isBanglaUi) {
+                                "অন্যান্য ব্যবহারকারীরা সর্বোচ্চ কত গতি রেকর্ড করেছে তা দেখতে এবং আপনার নিজের রেকর্ড যুক্ত করতে ফোনের গুগল একাউন্ট দিয়ে লগইন করুন।"
+                            } else {
+                                "Sign in with Google to view global typist rankings and publish your personal best WPM scores."
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
@@ -204,22 +209,17 @@ fun ScoreboardScreen(
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.testTag("leaderboard_prompt_sign_in_button")
                         ) {
-                            Text("গুগল দিয়ে লগইন করুন", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = if (isBanglaUi) "গুগল দিয়ে লগইন করুন" else "Sign in with Google",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                 }
             }
         } else {
-            // Signed In View: Podium & List
-            if (leaderboardEntries.size >= 3) {
-                item {
-                    LeaderboardPodium(
-                        first = leaderboardEntries[0],
-                        second = leaderboardEntries[1],
-                        third = leaderboardEntries[2]
-                    )
-                }
-            }
+            // Signed In View: Global Rankings List
 
             item {
                 Row(
@@ -230,13 +230,13 @@ fun ScoreboardScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "জাতীয় র‍্যাঙ্কিং তালিকা",
+                        text = if (isBanglaUi) "গ্লোবাল র‍্যাঙ্কিং তালিকা" else "Global Rankings",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "${leaderboardEntries.size} জন",
+                        text = if (isBanglaUi) "${leaderboardEntries.size} জন" else "${leaderboardEntries.size} typists",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -268,12 +268,16 @@ fun ScoreboardScreen(
                                 modifier = Modifier.size(44.dp)
                             )
                             Text(
-                                text = "এখনো কোনো রেকর্ড যুক্ত হয়নি",
+                                text = if (isBanglaUi) "এখনো কোনো রেকর্ড যুক্ত হয়নি" else "No Records Yet",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "স্পিড টেস্ট সম্পন্ন করুন বা আপনার সেরা রেকর্ড ক্লাউডে সিঙ্ক করুন!",
+                                text = if (isBanglaUi) {
+                                    "স্পিড টেস্ট সম্পন্ন করুন বা আপনার সেরা রেকর্ড ক্লাউডে সিঙ্ক করুন!"
+                                } else {
+                                    "Complete a speed test or sync your personal best score to appear on the leaderboard."
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
@@ -286,7 +290,11 @@ fun ScoreboardScreen(
                             ) {
                                 Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("আমার সেরা স্কোর সিঙ্ক করুন", color = Color.White, fontWeight = FontWeight.Bold)
+                                Text(
+                                    text = if (isBanglaUi) "আমার সেরা স্কোর সিঙ্ক করুন" else "Sync My Best Score",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                         }
                     }
@@ -296,7 +304,8 @@ fun ScoreboardScreen(
                     LeaderboardItemCard(
                         rank = index + 1,
                         entry = entry,
-                        isCurrentUser = entry.userId == currentUser?.uid
+                        isCurrentUser = entry.userId == currentUser?.uid,
+                        isBanglaUi = isBanglaUi
                     )
                 }
             }
@@ -304,122 +313,6 @@ fun ScoreboardScreen(
 
         item {
             Spacer(modifier = Modifier.height(20.dp))
-        }
-    }
-}
-
-@Composable
-private fun LeaderboardPodium(
-    first: LeaderboardEntry,
-    second: LeaderboardEntry,
-    third: LeaderboardEntry
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("leaderboard_podium_card"),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-        ),
-        border = CardDefaults.outlinedCardBorder()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = "শীর্ষ ৩ টাইপার",
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                color = AmberWarning
-            )
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.Bottom
-            ) {
-                // 2nd Place
-                PodiumColumn(
-                    entry = second,
-                    rank = 2,
-                    pedestalHeight = 70.dp,
-                    color = Color(0xFFC0C0C0)
-                )
-
-                // 1st Place
-                PodiumColumn(
-                    entry = first,
-                    rank = 1,
-                    pedestalHeight = 96.dp,
-                    color = AmberWarning
-                )
-
-                // 3rd Place
-                PodiumColumn(
-                    entry = third,
-                    rank = 3,
-                    pedestalHeight = 54.dp,
-                    color = Color(0xFFCD7F32)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PodiumColumn(
-    entry: LeaderboardEntry,
-    rank: Int,
-    pedestalHeight: androidx.compose.ui.unit.Dp,
-    color: Color
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.width(88.dp)
-    ) {
-        // Name
-        Text(
-            text = entry.displayName,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center
-        )
-
-        // WPM
-        Text(
-            text = "${entry.highestWpm} WPM",
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.ExtraBold,
-            color = CyanAccent
-        )
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        // Pedestal Box
-        Box(
-            modifier = Modifier
-                .width(76.dp)
-                .height(pedestalHeight)
-                .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))
-                .background(color.copy(alpha = 0.25f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = "#$rank",
-                    fontWeight = FontWeight.Black,
-                    fontSize = 18.sp,
-                    color = color
-                )
-            }
         }
     }
 }
