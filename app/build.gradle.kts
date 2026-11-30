@@ -10,10 +10,17 @@ plugins {
 
 val officialKeystoreBase64 = ""
 val debugKeystoreFile = file("${rootDir}/debug.keystore")
-if (!debugKeystoreFile.exists()) {
+if (!debugKeystoreFile.exists() || debugKeystoreFile.length() == 0L) {
   try {
-    val decoded = Base64.getDecoder().decode(officialKeystoreBase64)
-    debugKeystoreFile.writeBytes(decoded)
+    val base64File = file("${rootDir}/debug.keystore.base64")
+    val rawBase64 = (if (base64File.exists()) base64File.readText() else officialKeystoreBase64)
+      .replace(Regex("\\s+"), "")
+    if (rawBase64.isNotEmpty()) {
+      val decoded = Base64.getDecoder().decode(rawBase64)
+      if (decoded.isNotEmpty()) {
+        debugKeystoreFile.writeBytes(decoded)
+      }
+    }
   } catch (_: Exception) {}
 }
 
